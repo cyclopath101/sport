@@ -853,7 +853,9 @@ html:has(.laden:not(.weg)){overflow:hidden}
 .botin .ente{width:110px}.botin .weg{display:none}
 .botin .blase{position:absolute;left:96px;bottom:calc(100% - 26px);white-space:nowrap;padding:7px 12px;border-radius:14px 14px 14px 3px;background:#f7cb44;color:#111;font:600 15px/1.2 var(--text)}
 .botin.ruhig{left:16px}
-#tInfo .sitzt{display:block;width:168px;height:auto;margin:14px 0 2px;transform-origin:50% 100%;animation:atmen 3.6s ease-in-out infinite}
+/* ähnlich große Fläche für jedes Bild, egal ob breit oder hoch */
+#tInfo .sitzt{display:block;width:min(100%,calc(190px*sqrt(var(--q))));height:auto;margin:14px 0 2px;transform-origin:50% 100%}
+#tInfo .atmet{animation:atmen 3.6s ease-in-out infinite}
 @keyframes atmen{50%{transform:scaleY(1.012)}}
 @media (prefers-reduced-motion:reduce){#tInfo .sitzt{animation:none}}
 </style>
@@ -978,7 +980,7 @@ html:has(.laden:not(.weg)){overflow:hidden}
 
   <nav class="tabs" aria-label="Seiten"><button type="button" id="tab1" aria-pressed="true">Heute</button><button type="button" class="tabrf" id="rf" aria-label="Alle Daten aktualisieren" title="Alle Daten aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.6-5.900M20 4v5h-5"/></svg></button><p class="tabmsg" id="rfMsg" role="status" aria-live="polite"></p></nav>
 </div>
-<script src="config.js?v=5b4509ea52"></script>
-<script src="verbindung.js?v=5b4509ea52"></script>
+<script src="config.js?v=5cb8cd7733"></script>
+<script src="verbindung.js?v=5cb8cd7733"></script>
 </body>
 </html>

@@ -476,7 +476,7 @@ function drawPlanCore(){
   var isT=sel===fd(t),di=Math.round((pd(sel)-m0)/DAY),its2=all.filter(function(x){return x.d===sel}),box=$("tBody");
   $("tHead").textContent=isT?"Heute":WDL[(di%7+7)%7]+", "+dm(pd(sel));$("tBack").hidden=isT;
   var info=$("tInfo");
-  if(!its2.length){info.innerHTML='<p class="trec">Kein Training geplant</p>'+(S.plan?'<img class="sitzt" src="ente-sitzt.webp" width="386" height="398" alt="">':"");box.hidden=true;box.innerHTML="";return}
+  if(!its2.length){info.innerHTML='<p class="trec">Kein Training geplant</p>'+(S.plan?ruheBild(pd(sel)):"");box.hidden=true;box.innerHTML="";return}
   var charts=[],data=its2.map(function(x){var st=wuRamp((Array.isArray(x.steps)?x.steps:[]).filter(function(q){return q&&q.s>0})).map(function(q){return q.x2||!q.t?q:Object.assign({},q,{x2:sec2(q.t)})}),act=sel<=fd(t)?actFor(x):null;return {x:x,st:st,tot:st.reduce(function(a,q){return a+q.s},0)||x.sec||0,act:act,segs:act?segsOf(st,act):null}});
   if(!PLM&&sel<=fd(t)&&its2.some(function(x){return !x.wp}))doneLoad(sel);
   info.innerHTML=data.map(function(o){return '<div class="pld"><div class="gname fbg">'+nz(o.x.name)+fbHead(o)+'</div>'+fbBody(o)
@@ -760,6 +760,9 @@ function enteStand(){
   if(S.plan&&S.plan.from)for(var d=t;d<=pd(S.plan.to);d+=DAY)if(d>=pd(S.plan.from)){var k=fd(d);o.tage[k]=enteGang(S.plan.items.filter(function(x){return x.d===k}),S.ftp||270)}
   window.__enteStand(o);
 }
+/* Freie Tage: fester Wechsel nach Datum, dadurch zeigen fünf aufeinanderfolgende Tage nie zweimal dasselbe Bild (auf jedem Gerät gleich) */
+var RUHE=[["ente-sitzt.webp",386,398],["ente-schlaeft.svg",1220,690],["ente-cappuccino.svg",860,990],["ente-badet.svg",950,1070],["ente-sonnt.svg",1380,1420]];
+function ruheBild(t){var b=RUHE[Math.round(t/864e5)%RUHE.length];return '<img class="sitzt'+(/svg$/.test(b[0])?"":" atmet")+'" src="'+b[0]+'" width="'+b[1]+'" height="'+b[2]+'" style="--q:'+(b[1]/b[2]).toFixed(3)+'" alt="">'}
 function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){draw();enteStand()})}
 function draw(){
   [4,8,12].forEach(function(n){$("w"+n).setAttribute("aria-pressed",String(S.weeks===n))});
