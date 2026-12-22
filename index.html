@@ -1,5 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'; object-src 'none'"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-
+<!doctype html><html><head><meta charset=utf8><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://script.google.com https://script.googleusercontent.com https://api.open-meteo.com https://geocoding-api.open-meteo.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Sport</title>
 <meta name="theme-color" content="#0c0c0d">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -7,6 +6,10 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Sport">
+<meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+
+
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap">
 <style>
 /* Layout: Kopf mit Renn-Countdown, eine Filterzeile, vier Kennzahlen, darunter zwei Spalten: Erholung links, Training rechts. */
@@ -754,8 +757,8 @@ button,summary,input,select,textarea{touch-action:manipulation}
 .fbsum,.fbsum p{font-family:var(--text);font-size:14.5px}
 .fbrep{border:0;background:var(--track);border-radius:4px 18px 18px 18px;padding:12px 15px;margin:10px 0;font-size:16px;line-height:1.45;max-width:62ch}
 .dhd{font-family:var(--text);font-size:14px;color:var(--fg2);margin:16px 0 8px}
-.dgrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 12px}
-.dst{border:0;border-radius:0;padding:0}.dst span{font-size:13px;color:var(--muted)}.dst b{font-family:var(--head);font-weight:600;font-size:22px;letter-spacing:-.01em;line-height:1.2;white-space:nowrap}
+.dgrid{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:14px 12px}
+.dst{border:0;border-radius:0;padding:0}.dst span{font-size:13px;color:var(--muted)}.dst b{font-family:var(--head);font-weight:600;font-size:22px;letter-spacing:-.01em;line-height:1.2;white-space:nowrap}.dst b small{font-family:var(--text);font-size:13px;font-weight:500;letter-spacing:0;color:var(--fg2)}
 .dleg{font-size:13px;margin-top:14px}
 .trow{margin:12px 0 0;gap:12px}.trow>div{padding-inline:0}
 #plBody .trow .tc{order:0;margin-inline:-6px}#plBody .trow>.pld,#plBody .trow.dn>.pld{order:1}
@@ -805,7 +808,7 @@ button,summary,input,select,textarea{touch-action:manipulation}
 
 /* Wetter */
 .wx{margin:0}.wxort summary{color:var(--fg2);min-height:32px;display:flex;align-items:center;list-style:none;font-size:14px}.wxort summary::-webkit-details-marker{display:none}
-.wxort{margin:0}.wxort[open]{flex-basis:100%}.wxform input{flex:1;width:auto;min-height:44px;font-size:16px;border-radius:12px;border-color:var(--linie);padding:0 12px}.wxform button{min-height:44px;border-radius:12px;border:0;background:var(--track);padding:0 16px}
+.wxort{margin:0}.wxort[open]{flex-basis:100%}.wxform{width:100%}.wxform input{flex:1 1 0;width:0;min-height:44px;font-size:16px;border-radius:12px;border-color:var(--linie);padding:0 12px}.wxform button{min-height:44px;border-radius:12px;border:0;background:var(--track);padding:0 16px}
 .wxsub:not(:has(button)){display:none}
 .wxtemp{font-size:52px;font-weight:600;letter-spacing:-.03em}.wxphr{font-size:15px;margin-top:4px}
 .wxhours,.wxdays{margin-inline:-18px;padding-inline:18px;scrollbar-width:none;border-color:var(--linie);overscroll-behavior-x:contain}
@@ -830,10 +833,9 @@ details.wxnd summary{min-height:44px}details.wxnd summary h3{font-size:17px}
 .seg button:active{opacity:.6}
 
 @media (min-width:700px){.kopf{height:230px;padding:26px 28px 0}.kopf h1{font-size:40px}.kopf .hprof{height:96px;width:calc(100% - 172px)}.kopf .hfin{right:158px;height:128px}.kopf .duck{right:24px;height:158px}
-  .pg{gap:18px;padding:18px}.karte{padding:22px}.dgrid{grid-template-columns:repeat(6,auto)}.wahl{margin-inline:-6px}}
+  .pg{gap:18px;padding:18px}.karte{padding:22px}.wahl{margin-inline:-6px}}
 @media (min-width:980px){.wrap{padding-top:18px}.kopf{border-radius:26px;margin:0 18px}
   .pg{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);align-items:start;grid-template-rows:auto auto 1fr}.k-training{grid-row:1/span 3}.k-erholung,.k-zonen,.k-wetter{grid-column:2}
-  .dgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .pd .pn{position:static;width:auto;height:auto;clip-path:none;display:block;color:var(--fg);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 @media (max-width:360px){.kopf h1{font-size:27px}.kopf .duck{height:96px}.pd .dn{font-size:10.5px}.pit span{font-size:11px}}
 @media (hover:hover){.pd:hover .dn b{color:var(--fg)}.pd.now:hover .dn b{color:var(--surface)}}
@@ -841,6 +843,9 @@ details.wxnd summary{min-height:44px}details.wxnd summary h3{font-size:17px}
 @media (prefers-reduced-transparency:reduce){.tabs button:not(.tabrf),.tabs .tabrf{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){.karte{border:1px solid var(--fg2)}.tabs button:not(.tabrf),.tabs .tabrf{background:var(--surface);border-color:var(--fg)}}
 .verbinden button{background:var(--fg);color:var(--surface)}.verbinden .fehler{color:var(--fg)}
+/* Zwei Einheiten an einem Tag: nur Balken und Zone, Name und Dauer stehen im Training darunter */
+.pis:has(.pit+.pit) .pit>span:last-child:not(.pz){display:none}
+.pis:has(.pit+.pit) .pn{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 </style>
 
 <div class="wrap">
@@ -949,7 +954,7 @@ details.wxnd summary{min-height:44px}details.wxnd summary h3{font-size:17px}
 
   <nav class="tabs" aria-label="Seiten"><button type="button" id="tab1" aria-pressed="true">Heute</button><button type="button" class="tabrf" id="rf" aria-label="Alle Daten aktualisieren" title="Alle Daten aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.6-5.900M20 4v5h-5"/></svg></button><p class="tabmsg" id="rfMsg" role="status" aria-live="polite"></p></nav>
 </div>
-<script src="config.js?v=0003057835"></script>
-<script src="verbindung.js?v=0003057835"></script>
+<script src="config.js?v=e569ad7b74"></script>
+<script src="verbindung.js?v=e569ad7b74"></script>
 </body>
 </html>
