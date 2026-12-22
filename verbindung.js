@@ -140,7 +140,7 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js'; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=8efcf96209'; document.body.appendChild(s);
     abgleich();
   }
   function verbinden(hinweis) {
