@@ -20,11 +20,26 @@
   const ente = document.querySelector('.ente'), EK = 'sport.ente', RK = 'sport.regen';
   const json = k => { try { return JSON.parse(lies(k)); } catch (e) { return null; } };
   const zwei = n => String(n).padStart(2, '0'), datum = d => d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate());
+  // ───────── Festtage: welches Kostüm die Laufente an einem Datum trägt; private Tage kommen nur aus dem Profil des Scripts ─────────
+  // jahr, monat (1–12), tag; profil.tage = { 'MM-TT': Motiv }, profil.rennen.datum = 'JJJJ-MM-TT'. Ergebnis: Motiv ('' = keins) und Nikolausmütze
+  function festtag(jahr, monat, tag, profil) {
+    const nr = (m, t) => Date.UTC(jahr, m - 1, t) / 864e5, h = nr(monat, tag), md = (monat < 10 ? '0' : '') + monat + '-' + (tag < 10 ? '0' : '') + tag, wt = n => (n + 4) % 7; // 0 = Sonntag
+    const a = jahr % 19, b = Math.floor(jahr / 100), c = jahr % 100, d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+    const e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - c % 4) % 7, f = d + e - 7 * Math.floor((a + 11 * d + 22 * e) / 451) + 114, o = nr(Math.floor(f / 31), f % 31 + 1); // Ostersonntag (gregorianisch)
+    const advent = nr(12, 3) - wt(nr(12, 3)), mutter = nr(5, 14) - wt(nr(5, 14)), p = profil || {};
+    const fest = { '12-31': 'feuerwerk', '01-01': 'konfetti', '01-06': 'krone', '02-14': 'rose', '10-03': 'schal', '10-31': 'hexe', '11-11': 'laterne', '12-06': 'sack', '12-24': 'schlitten', '12-25': 'schlitten', '12-26': 'schlitten' };
+    const motiv = (p.rennen || {}).datum === jahr + '-' + md ? 'nummer' : (p.tage || {})[md] || fest[md]
+      || (h >= o - 2 && h <= o + 1 ? 'hase' : h >= o - 52 && h <= o - 47 ? 'clown' : h === o + 39 ? 'bollerwagen' : h === o + 49 || h === o + 50 ? 'kranz' : h === o + 60 ? 'blueten' : h === mutter ? 'strauss' : md === '04-01' ? 'verkehrt' : md === '05-01' ? 'bauhelm' : '');
+    return { motiv, muetze: h >= Math.min(advent, nr(12, 1)) && h <= nr(12, 26) };
+  }
+  window.__fest = t => { const d = new Date(t); return festtag(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), window.PROFIL || json(PK)); };
   function zeigeEnte() {
     const s = json(EK) || {}, jetzt = new Date(), heute = datum(jetzt), gang = (s.tage || {})[heute];
     const frisch = s.nacht && s.nacht >= datum(new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1)), form = frisch ? s.form : null;
     const bis = new Date(+jetzt + 4 * 36e5), std = d => datum(d) + 'T' + zwei(d.getHours()), regen = (json(RK) || []).some(h => h.slice(0, 13) >= std(jetzt) && h.slice(0, 13) <= std(bis));
-    ente.dataset.gang = gang || 'gehen'; ente.dataset.form = form || 'normal'; ente.toggleAttribute('data-regen', regen);
+    const f = festtag(jetzt.getFullYear(), jetzt.getMonth() + 1, jetzt.getDate(), json(PK));
+    ente.dataset.fest = f.motiv; ente.toggleAttribute('data-muetze', f.muetze);
+    ente.dataset.gang = f.motiv === 'nummer' ? 'rennen' : gang || 'gehen'; ente.dataset.form = form || 'normal'; ente.toggleAttribute('data-regen', regen);
   }
   zeigeEnte();
   window.__enteStand = o => { const t = JSON.stringify(o); if (t !== lies(EK)) { schreib(EK, t); if (laden) zeigeEnte(); } };
@@ -177,7 +192,7 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=5cb8cd7733'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=8897b0465a'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }

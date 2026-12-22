@@ -420,7 +420,7 @@ function fbSum(r){if(!r)return "";var p=[];if(r.rpe)p.push("RPE "+r.rpe);if(r.kh
   return '<details class="fbsum"><summary>Deine Angaben</summary><p>'+esc(p.join(" · "))+(r.note?'<br>'+esc(r.note):"")+'</p></details>'}
 function fbForm(id){var d=FBD[id]||{},o=function(v,cur){return '<option value="'+esc(v)+'"'+(String(cur||"")===String(v)?" selected":"")+'>'+esc(v||"–")+'</option>'};
   return '<form class="fbf" data-fbf="'+esc(id)+'">'
-   +'<label>RPE (1–10)<select name="rpe">'+o("",d.rpe)+[1,2,3,4,5,6,7,8,9,10].map(function(n){return o(n,d.rpe)}).join("")+'</select></label>'
+   +'<label>RPE (1–10)<select name="rpe">'+o("",d.rpe)+[1,2,3,4,5,6,7,8,9,10].map(function(n){return o(n,d.rpe)}).join("")+'</select><img class="rpeb" alt="" width="1180" height="1370"'+(rpeBild(d.rpe)?' src="'+rpeBild(d.rpe)+'"':" hidden")+'></label>'
    +'<label>Kohlenhydrate (g gesamt)<input name="kh" type="number" inputmode="numeric" min="0" max="2000" step="1" value="'+esc(d.kh==null?"":d.kh)+'"></label>'
    +'<label>Trinken (ml gesamt)<input name="ml" type="number" inputmode="numeric" min="0" max="10000" step="50" value="'+esc(d.ml==null?"":d.ml)+'"></label>'
    +'<label>Gefühl / Beine<select name="feel">'+o("",d.feel)+FEEL.map(function(v){return o(v,d.feel)}).join("")+'</select></label>'
@@ -432,7 +432,7 @@ function fbBind(root){
   root.querySelectorAll("[data-fb]").forEach(function(b){b.addEventListener("click",function(){var id=b.getAttribute("data-fb");FBOPEN=FBOPEN===id?null:id;if(FBOPEN&&!FBD[id]){var r=S.fb[id]||{};FBD[id]={rpe:r.rpe||"",kh:r.kh==null?"":r.kh,ml:r.ml==null?"":r.ml,feel:r.feel||"",ort:r.ort||"",note:r.note||""}}FBMSG[id]="";drawPlan()})});
   root.querySelectorAll("form[data-fbf]").forEach(function(fm){var id=fm.getAttribute("data-fbf");
     fm.addEventListener("input",function(e){var t=e.target;if(t&&t.name){FBD[id]=FBD[id]||{};FBD[id][t.name]=t.value}});
-    fm.addEventListener("change",function(e){var t=e.target;if(t&&t.name){FBD[id]=FBD[id]||{};FBD[id][t.name]=t.value}});
+    fm.addEventListener("change",function(e){var t=e.target;if(t&&t.name==="rpe"){var im=fm.querySelector(".rpeb"),u=rpeBild(t.value);im.hidden=!u;if(u)im.src=u}if(t&&t.name){FBD[id]=FBD[id]||{};FBD[id][t.name]=t.value}});
     fm.querySelector("[data-fbx]").addEventListener("click",function(){FBOPEN=null;delete FBD[id];drawPlan()});
     fm.addEventListener("submit",function(e){e.preventDefault();var d=FBD[id]||{},n=function(v){v=String(v==null?"":v).trim();return v===""?null:Math.max(0,Math.round(+v))};
       if(!d.rpe){FBMSG[id]="Bitte RPE auswählen.";drawPlan();return}
@@ -760,9 +760,13 @@ function enteStand(){
   if(S.plan&&S.plan.from)for(var d=t;d<=pd(S.plan.to);d+=DAY)if(d>=pd(S.plan.from)){var k=fd(d);o.tage[k]=enteGang(S.plan.items.filter(function(x){return x.d===k}),S.ftp||270)}
   window.__enteStand(o);
 }
-/* Freie Tage: fester Wechsel nach Datum, dadurch zeigen fünf aufeinanderfolgende Tage nie zweimal dasselbe Bild (auf jedem Gerät gleich) */
-var RUHE=[["ente-sitzt.webp",386,398],["ente-schlaeft.svg",1220,690],["ente-cappuccino.svg",860,990],["ente-badet.svg",950,1070],["ente-sonnt.svg",1380,1420]];
-function ruheBild(t){var b=RUHE[Math.round(t/864e5)%RUHE.length];return '<img class="sitzt'+(/svg$/.test(b[0])?"":" atmet")+'" src="'+b[0]+'" width="'+b[1]+'" height="'+b[2]+'" style="--q:'+(b[1]/b[2]).toFixed(3)+'" alt="">'}
+/* Freie Tage: fester Wechsel nach Datum (auf jedem Gerät gleich). Jede Woche ein Bild weiter, sonst hätte jeder Wochentag immer dasselbe; sechs Tage hintereinander sind immer verschieden */
+var RUHE=[["ente-sitzt.svg",919,1087],["ente-schlaeft.svg",1300,690],["ente-cappuccino.svg",860,1110],["ente-badet.svg",950,1170],["ente-spielt-bass.svg",960,1090],["ente-sonnt.svg",1380,1420],["ente-isst-pizza.svg",1140,1090]];
+function ruheBild(t){var d=Math.round(t/864e5),b=RUHE[(d+Math.floor(d/7))%RUHE.length],f=window.__fest(t),a=b[0]+(f.muetze?"#m":"");
+  if(f.motiv){b=["ente-fest.svg",1240,1210];a=b[0]+"#"+f.motiv+(f.muetze?"-m":"")}
+  return '<img class="sitzt'+(b[0]==="ente-sitzt.svg"?" atmet":"")+'" src="'+a+'" width="'+b[1]+'" height="'+b[2]+'" style="--q:'+(b[1]/b[2]).toFixed(3)+'" alt="">'}
+/* RPE-Formular: zu jeder Stufe eine Ente */
+function rpeBild(n){return +n>=1&&+n<=10?"ente-rpe.svg#r"+(+n)+(window.__fest(today()).muetze?"-m":""):""}
 function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){draw();enteStand()})}
 function draw(){
   [4,8,12].forEach(function(n){$("w"+n).setAttribute("aria-pressed",String(S.weeks===n))});
