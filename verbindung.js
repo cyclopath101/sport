@@ -6,7 +6,20 @@
   const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const schreib = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* voll oder gesperrt */ } };
 
-  async function sende(body) {
+  // ───────── Ladebildschirm: bleibt beim Start, bis alle Anfragen fertig sind (auch die, die erst aus den ersten Antworten folgen) ─────────
+  let laden = document.getElementById('laden'), offen = 0, bereit = false, ruhe = 0;
+  function fertig() {
+    if (!laden) return;
+    const l = laden; laden = null;
+    document.querySelector('.wrap').inert = false;
+    l.classList.add('weg'); setTimeout(() => l.remove(), 350);
+  }
+  function pruefe() { clearTimeout(ruhe); if (bereit && !offen) ruhe = setTimeout(fertig, 400); }
+  function zaehle(p) { offen++; clearTimeout(ruhe); const z = () => { offen--; pruefe(); }; p.then(z, z); return p; }
+  setTimeout(fertig, 25000); // hängt eine Anfrage, öffnet die App mit dem letzten Stand
+
+  const sende = body => zaehle(anfrage(body));
+  async function anfrage(body) {
     const ab = new AbortController(), t = setTimeout(() => ab.abort(), 45000);
     let text;
     try {
@@ -81,8 +94,8 @@
       + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'
       + '&hourly=temperature_2m,weather_code,precipitation,wind_direction_10m,is_day'
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
-    const p = fetch('https://api.open-meteo.com/v1/forecast?' + q, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-      .then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
+    const p = zaehle(fetch('https://api.open-meteo.com/v1/forecast?' + q, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(r => { if (!r.ok) throw 0; return r.json(); })).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
     cache[key] = { at: Date.now(), p };
     return p;
   }
@@ -140,11 +153,12 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=6c26bf8e7c'; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=73d0ad08c0'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
   function verbinden(hinweis) {
+    fertig();
     const v = document.createElement('div');
     v.className = 'verbinden';
     v.innerHTML = '<form><h2>Sport verbinden</h2><p>Im Sport-Script die Funktion <b>neuesGeraet</b> ausführen und den Code hier eingeben.</p>'
