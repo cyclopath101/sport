@@ -868,9 +868,9 @@ html:has(.laden:not(.weg)){overflow:hidden}
 .chat{--cg:#efeae2;--ck:#fff;--cr:#fff;--cs:#d9fdd3;--ct:#111b21;--cz:#5b6a72;--ca:#0b7a43;--cb:#027eb5;
   position:fixed;left:0;right:0;top:var(--vt,0px);height:var(--vh,100dvh);z-index:9;display:flex;flex-direction:column;box-sizing:border-box;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px));background:var(--cg);color:var(--ct);font-family:var(--text);overscroll-behavior:contain}
 .chat[hidden]{display:none}
-@media all{:root:not([data-theme="light"]) .chat{--cg:#0b141a;--ck:#1f2c34;--cr:#202c33;--cs:#005c4b;--ct:#e9edef;--cz:#a9b8c0;--ca:#2ad46f;--cb:#6fcbf5}}
+@media all{:root:not([data-theme="light"]) .chat{--cg:var(--bg);--ck:var(--surface);--cr:var(--surface);--cs:var(--track);--ct:var(--fg);--cz:var(--fg2);--ca:#2ad46f;--cb:#6fcbf5}}
 /* Tapete: Rad, Entenfuß, Trinkflasche, Berg als feine Linien */
-.chat::before{content:"";position:absolute;inset:0;opacity:.32;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%23a89b83' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 26)'%3E%3Ccircle cx='10' cy='22' r='10'/%3E%3Ccircle cx='44' cy='22' r='10'/%3E%3Cpath d='M10 22l9-15h17l8 15M19 7l8 15h-17M27 22l9-15M15 5h7M36 7l-2-5h6'/%3E%3C/g%3E%3Cg transform='translate(176 92) rotate(14)'%3E%3Cpath d='M3 10h16v26a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM6 10V5h10v5M9 5V1h4v4M3 20h16'/%3E%3C/g%3E%3Cpath d='M18 142l20-32 11 17 7-10 17 25zM32 120l6 5 5-5'/%3E%3Cg transform='translate(102 122)'%3E%3Ccircle cx='15' cy='15' r='13'/%3E%3Cpath d='M15 7v8l6 4M12-2h6'/%3E%3C/g%3E%3Cpath d='M172 186c-9-7-14-11-14-17a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 6-5 10-14 17z'/%3E%3Cpath d='M66 176l-9 16h12l-7 16 18-21H68l8-11z'/%3E%3Cpath d='M194 22l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z'/%3E%3C/svg%3E")}
+.chat::before{content:"";position:absolute;inset:0;opacity:.32;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='none' stroke='%2398968f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate(18 26)'%3E%3Ccircle cx='10' cy='22' r='10'/%3E%3Ccircle cx='44' cy='22' r='10'/%3E%3Cpath d='M10 22l9-15h17l8 15M19 7l8 15h-17M27 22l9-15M15 5h7M36 7l-2-5h6'/%3E%3C/g%3E%3Cg transform='translate(176 92) rotate(14)'%3E%3Cpath d='M3 10h16v26a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3zM6 10V5h10v5M9 5V1h4v4M3 20h16'/%3E%3C/g%3E%3Cpath d='M18 142l20-32 11 17 7-10 17 25zM32 120l6 5 5-5'/%3E%3Cg transform='translate(102 122)'%3E%3Ccircle cx='15' cy='15' r='13'/%3E%3Cpath d='M15 7v8l6 4M12-2h6'/%3E%3C/g%3E%3Cpath d='M172 186c-9-7-14-11-14-17a7 7 0 0 1 14-2 7 7 0 0 1 14 2c0 6-5 10-14 17z'/%3E%3Cpath d='M66 176l-9 16h12l-7 16 18-21H68l8-11z'/%3E%3Cpath d='M194 22l4 8 9 1-7 6 2 9-8-4-8 4 2-9-7-6 9-1z'/%3E%3C/svg%3E")}
 @media all{:root:not([data-theme="light"]) .chat::before{opacity:.13}}
 .chat>*{position:relative}
 .chk{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;background:var(--ck);box-shadow:0 1px 2px rgba(0,0,0,.14);z-index:1}
@@ -884,7 +884,6 @@ html:has(.laden:not(.weg)){overflow:hidden}
 .bl.er.erst::before{right:100%;clip-path:polygon(0 0,100% 0,100% 100%)}.bl.ich.erst::before{left:100%;clip-path:polygon(0 0,100% 0,0 100%)}
 .tx{white-space:pre-wrap}
 .zt{float:right;display:inline-flex;align-items:center;gap:4px;margin:8px -2px -4px 14px;font-size:12px;line-height:1.3;color:var(--cz);white-space:nowrap}
-@media all{:root:not([data-theme="light"]) .bl.ich .zt{color:#b5d6cd}}
 .bl::after{content:"";display:block;clear:both}
 .haken{width:17px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}.haken.blau{color:var(--cb)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -1048,7 +1047,7 @@ html.imchat{overflow:hidden;scrollbar-gutter:auto}.chl{scrollbar-width:thin;scro
 
   <nav class="tabs" aria-label="Seiten"><button type="button" id="tab1" aria-pressed="true">Heute</button><button type="button" id="tab2" aria-pressed="false">Coach Chad<span id="chatNeu" hidden></span></button><button type="button" class="tabrf" id="rf" aria-label="Alle Daten aktualisieren" title="Alle Daten aktualisieren"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M20 12a8 8 0 1 1-2.6-5.900M20 4v5h-5"/></svg></button><p class="tabmsg" id="rfMsg" role="status" aria-live="polite"></p></nav>
 </div>
-<script src="config.js?v=bc14e55d66"></script>
-<script src="verbindung.js?v=bc14e55d66"></script>
+<script src="config.js?v=dcccafa5d3"></script>
+<script src="verbindung.js?v=dcccafa5d3"></script>
 </body>
 </html>
