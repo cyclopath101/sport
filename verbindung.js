@@ -1,0 +1,177 @@
+// Verbindung der Sport-App zum Google-Script und Ersatz für alles, was im Dashboard über Claude lief:
+// Daten (db), Drive-Dateien und Wetter (Open-Meteo statt AccuWeather). Persönliches kommt nur vom Script (PROFIL), nie aus diesem Code.
+(function () {
+  'use strict';
+  const API = window.SPORT_API, K = 'sport.schluessel', PK = 'sport.profil', DBK = 'sport.db';
+  const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const schreib = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* voll oder gesperrt */ } };
+
+  async function sende(body) {
+    const ab = new AbortController(), t = setTimeout(() => ab.abort(), 45000);
+    let text;
+    try {
+      // text/plain, damit der Browser keine Vorabfrage schickt (die beantwortet Apps Script nicht)
+      const r = await fetch(API, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        credentials: 'omit', redirect: 'follow', cache: 'no-store', signal: ab.signal });
+      text = await r.text();
+    } catch (e) { throw { code: 'server_unavailable', message: 'Keine Verbindung.' }; }
+    finally { clearTimeout(t); }
+    let j;
+    try { j = JSON.parse(text); } catch (e) { throw { code: 'server_unavailable', message: 'Google antwortet gerade nicht richtig.' }; }
+    if (!j.ok) {
+      if (j.code === 'zugang') { schreib(K, null); location.reload(); }
+      throw { code: 'tool_error', message: j.error || 'Unbekannter Fehler.' };
+    }
+    return j.data;
+  }
+  const api = (fn, ...args) => sende({ fn, args, schluessel: lies(K) });
+
+  // ───────── Datenbank wie im Dashboard: hier im Gerät, Angaben zum Training zusätzlich im Google-Script ─────────
+  let store = {};
+  try { store = JSON.parse(lies(DBK) || '{}'); } catch (e) { store = {}; }
+  const hoerer = {};
+  const kopie = v => v == null ? null : JSON.parse(JSON.stringify(v));
+  const snap = p => ({ exists: store[p] != null, data: () => kopie(store[p]) });
+  function merke() { // Sekundenverläufe nur im Speicher, sonst wird der Gerätespeicher voll
+    const o = {}; Object.keys(store).forEach(p => { if (!p.startsWith('done/')) o[p] = store[p]; });
+    schreib(DBK, JSON.stringify(o));
+  }
+  function melde(p) {
+    (hoerer[p] || []).forEach(f => f(snap(p)));
+    const c = p.split('/')[0];
+    (hoerer[c + '/*'] || []).forEach(f => f(liste(c)));
+  }
+  const liste = c => ({ docs: Object.keys(store).filter(p => p.startsWith(c + '/')).map(p => ({ id: p.slice(c.length + 1), data: () => kopie(store[p]) })) });
+  function hoere(k, f, erst) { (hoerer[k] = hoerer[k] || []).push(f); setTimeout(() => f(erst()), 0); return () => { hoerer[k] = hoerer[k].filter(x => x !== f); }; }
+  function doc(p) {
+    return {
+      get: () => Promise.resolve(snap(p)),
+      set: v => {
+        store[p] = kopie(v); merke(); melde(p);
+        return p.startsWith('feedback/') ? api('feedbackSpeichern', p.slice(9), v) : Promise.resolve();
+      },
+      onSnapshot: (f, err) => hoere(p, f, () => snap(p)),
+    };
+  }
+  const db = { doc, collection: c => ({ doc: id => doc(c + '/' + id), onSnapshot: f => hoere(c + '/*', f, () => liste(c)) }) };
+  function abgleich() {
+    api('feedback').then(fb => { Object.keys(fb || {}).forEach(id => { store['feedback/' + id] = fb[id]; }); merke(); melde('feedback/x'); }).catch(() => {});
+    api('woche').then(w => { store['week/current'] = w; merke(); melde('week/current'); }).catch(() => {});
+  }
+
+  // ───────── Wetter: Open-Meteo im Format, das die Seite von AccuWeather kennt ─────────
+  const ORTE = {}, WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const ACCU = c => c === 0 ? [1, 33] : c === 1 ? [2, 34] : c === 2 ? [3, 35] : c === 3 ? [7, 7] : c === 45 || c === 48 ? [11, 11]
+    : c >= 51 && c <= 57 ? [12, 12] : c >= 61 && c <= 67 ? [18, 18] : (c >= 71 && c <= 77) || c === 85 || c === 86 ? [22, 22]
+    : c >= 80 && c <= 82 ? [14, 39] : c >= 95 ? [15, 15] : [7, 7];
+  const TEXT = c => c === 0 ? 'Klar' : c === 1 ? 'Überwiegend klar' : c === 2 ? 'Teilweise bewölkt' : c === 3 ? 'Bedeckt' : c === 45 || c === 48 ? 'Nebel'
+    : c >= 51 && c <= 57 ? 'Nieselregen' : c >= 61 && c <= 67 ? 'Regen' : (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'Schnee'
+    : c >= 80 && c <= 82 ? 'Regenschauer' : c >= 95 ? 'Gewitter' : 'Bewölkt';
+  const icon = (c, tag) => ACCU(c)[tag ? 0 : 1];
+  const grad = v => v == null ? '–' : Math.round(v) + '°';
+  const mm = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' mm';
+  const richtung = g => ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'][Math.round(g / 45) % 8];
+  const cache = {};
+  function vorhersage(key) {
+    const o = ORTE[key];
+    if (!o) return Promise.reject({ code: 'tool_error', message: 'Unbekannter Ort.' });
+    const c = cache[key];
+    if (c && Date.now() - c.at < 60000) return c.p;
+    const q = 'latitude=' + o.lat + '&longitude=' + o.lon + '&timezone=auto&forecast_days=10&wind_speed_unit=kmh'
+      + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'
+      + '&hourly=temperature_2m,weather_code,precipitation,wind_direction_10m,is_day'
+      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
+    const p = fetch('https://api.open-meteo.com/v1/forecast?' + q, { credentials: 'omit', referrerPolicy: 'no-referrer' })
+      .then(r => { if (!r.ok) throw 0; return r.json(); }).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
+    cache[key] = { at: Date.now(), p };
+    return p;
+  }
+  function wetter(tool, qp) {
+    if (tool === 'widgets-search-claude') {
+      return fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=de&name=' + encodeURIComponent(qp.query), { credentials: 'omit', referrerPolicy: 'no-referrer' })
+        .then(r => r.json()).then(j => {
+          const r = (j.results || [])[0];
+          if (!r) return { results: [] };
+          const key = String(100 + Object.keys(ORTE).length); ORTE[key] = { name: r.name, lat: r.latitude, lon: r.longitude };
+          return { results: [{ locationKey: key }] };
+        }, () => { throw { code: 'server_unavailable' }; });
+    }
+    if (!/^widgets-(current|hourly|daily)-claude$/.test(tool)) return Promise.reject({ code: 'tool_error' });
+    return vorhersage(String(qp.locationKey)).then(w => {
+      const o = ORTE[qp.locationKey], cu = w.current, jetzt = cu.time, tag = jetzt.slice(0, 10);
+      if (tool === 'widgets-current-claude') return {
+        location: { localTime: jetzt.slice(11, 16), localIsoDate: jetzt, timeZoneName: w.timezone, info: { name: o.name, latitude: o.lat, longitude: o.lon } },
+        currentConditions: { temperature: grad(cu.temperature_2m), realFeel: grad(cu.apparent_temperature), iconCode: icon(cu.weather_code, cu.is_day), phrase: TEXT(cu.weather_code),
+          extended: { wind: richtung(cu.wind_direction_10m) + ' ' + Math.round(cu.wind_speed_10m) + ' km/h', gusts: Math.round(cu.wind_gusts_10m) + ' km/h' } },
+      };
+      if (tool === 'widgets-hourly-claude') {
+        const h = w.hourly, i0 = Math.max(0, h.time.findIndex(t => t >= jetzt.slice(0, 13)));
+        return { hourlyForecast: h.time.slice(i0 + 1, i0 + 13).map((t, k) => {
+          const i = i0 + 1 + k, d = new Date(t);
+          return { date: t, dayOfWeek: WD[d.getDay()], temperature: grad(h.temperature_2m[i]), icon: icon(h.weather_code[i], h.is_day[i]), phrase: TEXT(h.weather_code[i]),
+            extended: { windDegrees: h.wind_direction_10m[i], windDirection: richtung(h.wind_direction_10m[i]), rainValue: h.precipitation[i], rain: mm(h.precipitation[i]) } };
+        }) };
+      }
+      const d = w.daily;
+      return { dailyForecast: d.time.map((t, i) => ({ date: t, dayOfWeek: WD[new Date(t + 'T12:00:00').getDay()], displayDate: t.slice(8, 10) + '.' + t.slice(5, 7) + '.',
+        day: { icon: icon(d.weather_code[i], 1), phrase: TEXT(d.weather_code[i]), displayTemperature: grad(d.temperature_2m_max[i]),
+          precip: (d.precipitation_probability_max[i] == null ? '–' : d.precipitation_probability_max[i] + ' %'), extended: { rainValue: d.precipitation_sum[i] || 0 } },
+        night: { displayTemperature: grad(d.temperature_2m_min[i]), extended: { rainValue: 0 } } })).filter(x => x.date >= tag) };
+    });
+  }
+
+  // ───────── Drive-Dateien des Sport-Scripts ─────────
+  const b64 = o => { const u = new TextEncoder().encode(JSON.stringify(o)); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); };
+  const mcp = {
+    listTools: () => Promise.resolve({ servers: [{ server: 'AccuWeather', kind: 'connector', tools: [{}], authStatus: 'authenticated' }] }),
+    callTool(server, tool, args) {
+      if (/^AccuWeather/.test(server)) return wetter(tool, (args && args.queryParams) || {}).then(p => ({ payload: p }));
+      if (server === 'Google Drive' && tool === 'search_files') return Promise.resolve({ payload: { files: [{ id: 'sport-daten', title: 'sport-daten.json' }] } });
+      if (server === 'Google Drive' && tool === 'download_file_content') {
+        const id = String((args || {}).fileId || '');
+        return (id === 'sport-daten' ? api('daten') : api('fahrt', id)).then(d => { if (!d) throw { code: 'tool_error' }; return { payload: { content: b64(d) } }; });
+      }
+      return Promise.reject({ code: 'not_in_manifest' }); // Laptop-Server, Kalender und Mail gibt es in der Sport-App nicht
+    },
+  };
+  window.claude = { use: name => new Promise(r => setTimeout(() => r(name === 'db' ? db : name === 'mcp' ? mcp : null), 0)) };
+
+  // ───────── Start: verbunden → Profil → Seite ─────────
+  function starte(profil) {
+    window.PROFIL = profil;
+    const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
+    const s = document.createElement('script'); s.src = 'app.js'; document.body.appendChild(s);
+    abgleich();
+  }
+  function verbinden(hinweis) {
+    const v = document.createElement('div');
+    v.className = 'verbinden';
+    v.innerHTML = '<form><h2>Sport verbinden</h2><p>Im Sport-Script die Funktion <b>neuesGeraet</b> ausführen und den Code hier eingeben.</p>'
+      + '<input id="vbCode" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXXX-XXXXX" aria-label="Code">'
+      + '<button type="submit" id="vbKnopf">Verbinden</button><p class="fehler" id="vbFehler" role="alert"></p></form>';
+    document.body.appendChild(v);
+    const feld = v.querySelector('#vbCode'), knopf = v.querySelector('#vbKnopf'), fehler = v.querySelector('#vbFehler');
+    fehler.textContent = hinweis || '';
+    feld.addEventListener('input', () => { const c = feld.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 10); feld.value = c.length > 5 ? c.slice(0, 5) + '-' + c.slice(5) : c; });
+    v.querySelector('form').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const code = feld.value.replace(/[^A-Z0-9]/g, '');
+      if (code.length !== 10) { fehler.textContent = 'Der Code hat 10 Zeichen.'; return; }
+      knopf.disabled = true; knopf.textContent = 'Verbinde …'; fehler.textContent = '';
+      try {
+        const d = await sende({ fn: 'verbinden', code });
+        schreib(K, d.schluessel);
+        if (lies(K) !== d.schluessel) throw { message: 'Das Gerät kann den Zugang nicht speichern. Bitte nicht im privaten Modus öffnen.' };
+        if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+        location.reload();
+      } catch (e) { fehler.textContent = e.message || 'Das hat nicht geklappt.'; knopf.disabled = false; knopf.textContent = 'Verbinden'; }
+    });
+  }
+  if (!lies(K)) verbinden();
+  else {
+    let alt = null; try { alt = JSON.parse(lies(PK)); } catch (e) { alt = null; }
+    const neu = api('profil').then(p => { schreib(PK, JSON.stringify(p)); return p; });
+    if (alt) { starte(alt); neu.catch(() => {}); } else neu.then(starte, e => verbinden(e.message || 'Keine Verbindung.'));
+  }
+  if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js');
+})();
