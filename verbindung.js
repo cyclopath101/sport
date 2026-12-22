@@ -111,11 +111,13 @@
   }
 
   // ───────── Rückmeldung zum Training: nach dem Speichern Chad wecken und die Antwort abholen, sobald sie da ist ─────────
+  let chatHolen = () => {}; // setzt der Chat: jede Rückmeldung zum Training steht auch dort
   let fbLauf = false, fbOhne = false; // fbOhne: Chad wurde nicht geweckt (Fahrt fehlt noch), dann lohnt das Warten nicht
   function nimmFb(fb) {
     const neu = Object.keys(fb || {}).filter(id => JSON.stringify(fb[id]) !== JSON.stringify(store['feedback/' + id]));
     if (!neu.length) return;
     neu.forEach(id => { store['feedback/' + id] = fb[id]; }); merke(); melde('feedback/x');
+    if (neu.some(id => fb[id] && fb[id].reply)) chatHolen();
   }
   function fbWecken() {
     fbOhne = false;
@@ -248,13 +250,66 @@
         + (v.status ? '<p class="vors">' + (v.status === 'ja' ? 'Eingetragen in intervals.icu' : 'Nicht eingetragen') + '</p>'
           : '<div class="vork"><button type="button" data-v="nein" data-id="' + esc(n.id) + '">Nein</button><button type="button" class="ja" data-v="ja" data-id="' + esc(n.id) + '">Eintragen</button></div>' + (fehler[n.id] ? '<p class="vorf" role="alert">' + esc(fehler[n.id]) + '</p>' : '')) + '</div>';
     }
+    // Zahl und Einheit nie durch einen Umbruch trennen
+    const fest = s => esc(s).replace(/([\d×@≥≤<>]) (?=(?:[\d×%]|(?:W|min|h|s|g|km|l|bpm)(?![a-zäöüß])))/gi, '$1\u00a0');
+    // Analyse-Karte zu einem Training. Runden zählen erst ab vier als Intervalle, sonst steht dort nur die Zeit in Zonen
+    const nb = s => esc(s).replace(/ /g, '\u00a0'), runden = k => k.teile.length > 3;
+    // Leistung als Balken in Zonenfarben, Puls als rote Linie darüber (eigene Skala, darum stehen seine Werte daran)
+    function verlauf(k, B, H) {
+      const viele = runden(k), breite = B - 48, u = H - 20, X = s => Math.min(s, k.sek) / k.sek * breite;
+      const mitten = k.teile.map(x => X((x[0] + x[1]) / 2)), werte = viele && Math.min(99, ...mitten.slice(1).map((x, i) => x - mitten[i])) >= 28;
+      const o = werte ? 38 : 20, ziel = k.ziel || k.grenze, top = Math.max(...k.w, ziel || 0, k.hi || 0) * 1.02 || 1, Y = v => u - v / top * (u - o);
+      const text = (x, y, s, c, a) => '<text x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" class="' + (c || '') + '" text-anchor="' + (a || 'middle') + '">' + nb(s) + '</text>';
+      const linie = (y, c) => '<line class="' + c + '" x1="0" x2="' + breite + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '"/>';
+      let g = '';
+      for (let v = 100; v < top; v += 100) if (!ziel || Math.abs(Y(v) - Y(ziel)) >= 15) g += linie(Y(v), 'kgl') + text(breite + 7, Y(v) + 4, String(v), '', 'start');
+      if (k.lo && k.hi) g += '<rect class="kband" x="0" y="' + Y(k.hi).toFixed(1) + '" width="' + breite + '" height="' + (Y(k.lo) - Y(k.hi)).toFixed(1) + '"/>';
+      k.w.forEach((v, i) => { if (!v) return; const a = X(i * k.breit), e = X((i + 1) * k.breit), l = Math.min(2, (e - a) * .18), b = Math.max(.6, e - a - l), r = Math.min(3, b / 2, u - Y(v)).toFixed(1);
+        g += '<path class="kz' + k.zonen.filter(z => v >= z).length + '" d="M' + (a + l / 2).toFixed(1) + ' ' + u + 'V' + (Y(v) + +r).toFixed(1) + 'q0-' + r + ' ' + r + '-' + r + 'h' + Math.max(0, b - 2 * r).toFixed(1) + 'q' + r + ' 0 ' + r + ' ' + r + 'V' + u + 'z"/>'; });
+      g += linie(u, 'kgl') + (ziel ? linie(Y(ziel), 'kzl') + text(breite + 7, Y(ziel) + 4, ziel + ' W', 'kw', 'start') : '');
+      const puls = k.h.filter(Boolean), p0 = Math.min(...puls) - 10, p1 = Math.max(...puls) + 2, P = v => u - (v - p0) / (p1 - p0) * (u - o);
+      const pkt = k.h.map((v, i) => v && [X((i + .5) * k.breit), P(v), v]).filter(Boolean);
+      if (pkt.length > 1) {
+        const weg = ' d="M' + pkt.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L') + '"/>', m = pkt.reduce((a, b) => b[2] > a[2] ? b : a);
+        g += '<path class="kr0"' + weg + '<path class="kr"' + weg;
+        if (!werte && k.pulsMax) g += '<circle cx="' + m[0].toFixed(1) + '" cy="' + m[1].toFixed(1) + '" r="3.5"/>' + text(Math.max(26, Math.min(breite - 26, m[0])), m[1] - 8, 'max ' + k.pulsMax, 'kpl');
+      }
+      if (werte) k.teile.forEach((x, i) => { g += text(mitten[i], 12, String(x[2]), 'kw') + (x[4] ? text(mitten[i], 28, String(x[4]), 'kpl') : ''); });
+      const minuten = k.sek / 60, takt = [5, 10, 15, 20, 30, 60, 120].find(x => minuten / x <= breite / 48) || 240;
+      for (let x = 0; x <= minuten; x += takt) g += text(X(x * 60), H - 4, x + (x ? '' : ' min'), '', x ? X(x * 60) > breite - 10 ? 'end' : 'middle' : 'start');
+      return '<svg viewBox="0 0 ' + B + ' ' + H + '" role="img" aria-label="Leistung und Puls im Verlauf">' + g + '</svg>';
+    }
+    const tabelle = (kopf, zeilen, c) => '<table class="' + (c || '') + '"><thead><tr>' + kopf.map(x => '<th scope="col">' + x + '</th>').join('') + '</tr></thead><tbody>' + zeilen.map(z => '<tr>' + z.map(x => '<td>' + x + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+    // Unter der Grafik: Intervalle und Zeit in Zonen, zum Wischen nebeneinander; ohne Intervalle nur die Zonen
+    function werteblock(k) {
+      const z = k.zonen, max = Math.max(1, ...k.zeit), namen = ['< ' + z[0], z[0] + '–' + (z[1] - 1), z[1] + '–' + (z[2] - 1), '≥ ' + z[2]];
+      const zonen = '<div class="gz"><p>Zeit in Zonen</p>' + k.zeit.map((m, i) => '<div><span>' + nb(namen[i] + ' W') + '</span><i class="kz' + i + '" style="--p:' + Math.round(m / max * 100) + '%"></i><b>' + nb(m + ' min') + '</b></div>').join('') + '</div>';
+      if (!runden(k)) return '<div class="gt ein"><div class="gp">' + zonen + '</div></div>';
+      return '<div class="gt"><div class="gs" role="group" aria-label="Werte unter der Grafik"><button type="button" data-seite="0" aria-pressed="true">Intervalle</button><button type="button" data-seite="1" aria-pressed="false">Zeit in Zonen</button></div>'
+        + '<div class="gp" tabindex="0" role="group" aria-label="Seitlich wischen">' + '<div class="gi">' + tabelle(['Nr.', 'Leistung', 'Ø Puls', 'max'], k.teile.map((x, i) => [i + 1, x[2] == null ? '–' : nb(x[2] + ' W'), x[3] ?? '–', x[4] ?? '–'])) + '</div>' + zonen + '</div></div>';
+    }
+    const wann = k => { const [j, m, t] = k.datum.split('-').map(Number); return esc(new Date(j, m - 1, t).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.,', '')); };
+    function karte(k, id) {
+      const dauer = s => s < 3570 ? Math.round(s / 60) + ' min' : Math.floor(Math.round(s / 60) / 60) + ':' + zwei(Math.round(s / 60) % 60) + ' h', komma = v => String(v).replace('.', ',');
+      const paar = (a, b) => [a, b].filter(x => x != null).join(' / '), iv = k.art === 'intervalle', mw = k.morgen || [], r = k.regel;
+      const kachel = [[dauer(k.dauer), 'Dauer' + (k.km ? ' · ' + komma(Math.round(k.km * 10) / 10) + ' km' : '')], [k.watt && paar(k.watt, k.np) + ' W', 'Ø / NP'], [k.puls && paar(k.puls, k.pulsMax), 'Puls Ø / max'], [k.kcal && k.kcal + ' kcal', 'Verbrannt'], [k.entkopplung != null && !iv && komma(k.entkopplung) + ' %', 'Entkopplung'], [k.last, 'Last'],
+        [(k.kh || k.ml) && [k.kh && k.kh + ' g', k.ml && komma(Math.round(k.ml / 100) / 10) + ' l'].filter(Boolean).join(' · '), [k.kh && 'KH', k.ml && 'Trinken'].filter(Boolean).join(' · ')], [k.rpe && 'RPE ' + k.rpe, k.gefuehl ? 'Gefühl ' + k.gefuehl : 'Anstrengung']].filter(x => x[0]);
+      return '<div class="ka"><p class="kat">' + wann(k) + ' · ' + fest(k.titel) + '</p>'
+        + '<div class="kk">' + kachel.map(x => '<div><b>' + nb(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>').join('') + '</div>'
+        + '<button type="button" class="kgr" data-gross="' + esc(id) + '" aria-label="Grafik im Vollbild ansehen">' + verlauf(k, 340, 200) + '</button>'
+        + '<p class="kl">Balken: Leistung in Zonenfarben · Rote Linie: Puls' + (k.lo && k.hi ? ' · Band: ' + nb(k.lo + '–' + k.hi + ' W') : '') + '</p>' + werteblock(k)
+        + (r ? tabelle([esc(r.name || 'Kriterium'), 'Grenze', 'Wert'], r.zeilen.map(x => [fest(x.was), fest(x.grenze), '<span class="' + (x.ok ? 'kja' : 'knein') + '">' + fest(x.wert) + ' <span aria-hidden="true">' + (x.ok ? '✓' : '✗') + '</span><span class="vh">' + (x.ok ? ' erfüllt' : ' nicht erfüllt') + '</span></span>']), 'kre') + (r.fazit ? '<p class="kf">→ ' + fest(r.fazit) + '</p>' : '') : '')
+        + (mw[0] || mw[3] ? '<p class="kl">Morgenwerte: ' + [mw[0] && 'Ruhepuls ' + mw[0], mw[3] && 'HRV ' + mw[3], mw[1] && 'Schlaf ' + komma(Math.round(mw[1] * 10) / 10) + ' h'].filter(Boolean).map(nb).join(' · ') + '</p>' : '') + '</div>';
+    }
+    // Stichworte am Zeilenanfang der Kommentare hervorheben
+    const kommentar = n => n.karte ? fest(n.text).replace(/^([^\s:&][^:\n]{1,28}:)(?= )/gm, '<b>$1</b>') : esc(n.text);
     function zeichne() {
       const b = beantwortet(), alle = nachr.concat(offen), heute = datum(new Date()), gestern = datum(new Date(Date.now() - 864e5)), w = wartet();
       let h = '', tagV = '', vonV = '';
       alle.forEach((n, i) => {
         const d = new Date(n.at), k = datum(d), ich = n.von !== 'chad', p = i >= nachr.length;
         if (k !== tagV) { h += '<p class="cht"><span>' + (k === heute ? 'Heute' : k === gestern ? 'Gestern' : d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></p>'; tagV = k; vonV = ''; }
-        h += '<div class="bl ' + (ich ? 'ich' : 'er') + (vonV === n.von ? '' : ' erst') + '"><span class="vh">' + (ich ? 'Du: ' : 'Chad: ') + '</span><span class="tx">' + esc(n.text) + '</span>' + (n.vorschlag ? vorschlag(n) : '')
+        h += '<div class="bl ' + (ich ? 'ich' : 'er') + (vonV === n.von ? '' : ' erst') + (n.karte ? ' mit' : '') + '"><span class="vh">' + (ich ? 'Du: ' : 'Chad: ') + '</span>' + (n.karte ? karte(n.karte, n.id) : '') + '<span class="tx">' + kommentar(n) + '</span>' + (n.vorschlag ? vorschlag(n) : '')
           + '<span class="zt">' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()) + (ich ? haken(p ? 'uhr' : b.has(n.id) ? 'blau' : n.geweckt ? 'zwei' : 'eins') : '') + '</span></div>';
         if (p && n.fehlt) h += '<button type="button" class="nochmal" data-nochmal="' + esc(n.id) + '">Nicht gesendet. Nochmal versuchen</button>';
         vonV = n.von;
@@ -286,6 +341,7 @@
         .then(d => { if (z === zug) { nimm(d); sichern = !!d.vorlaeufig; } }, () => { ms = 5000; })
         .then(() => { laeuft = false; if (sichern || gleich) { gleich = false; return hole(); } zeichne(); plane(ms); });
     }
+    chatHolen = () => { if (laeuft) gleich = true; else hole(); };
     // Plan und Wissen bereitlegen lassen, solange noch getippt wird
     function vorbereiten() { if (!auf || document.hidden || Date.now() - bereitAt < 60000) return; bereitAt = Date.now(); anfrage({ fn: 'chatVorbereiten', args: [], schluessel: lies(K) }).catch(() => {}); }
     // Nicht Gesendetes geht von selbst raus, sobald wieder Netz da ist; Älteres nur auf Tippen, es könnte überholt sein
@@ -309,6 +365,8 @@
     tab1.addEventListener('click', () => { if (auf) zeige(false); });
     tab2.addEventListener('click', () => { if (auf) runter(); else zeige(true); });
     $('chatForm').addEventListener('submit', e => { e.preventDefault(); absenden(); feld.focus(); });
+    // Der Tipp darf dem Textfeld den Fokus nicht nehmen: sonst klappt die Tastatur zu, der Knopf rutscht weg und das Senden geht ins Leere
+    $('chatSenden').addEventListener('mousedown', e => e.preventDefault());
     feld.addEventListener('input', hoehe);
     feld.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); absenden(); } });
     liste.addEventListener('scroll', () => { sprung.hidden = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 240; }, { passive: true });
@@ -316,6 +374,7 @@
     liste.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.nochmal) { const n = offen.find(x => x.id === b.dataset.nochmal); if (n) sendeNachricht(n); return; }
+      if (b.dataset.gross) { const n = nachr.find(x => x.id === b.dataset.gross); if (n) grossZeigen(n.karte); return; }
       if (!b.dataset.v) return;
       const id = b.dataset.id, ja = b.dataset.v === 'ja'; delete fehler[id];
       b.parentNode.querySelectorAll('button').forEach(x => { x.disabled = true; }); if (ja) b.textContent = 'Trage ein …';
@@ -331,6 +390,25 @@
       if (laeuft) { gleich = true; ab.abort(); } else hole(); }); // eine Anfrage von vor der Pause hängt oft: abbrechen und sofort neu fragen
     window.addEventListener('online', nachsenden);
     $('rf').addEventListener('click', hole);
+    // Grafik im Vollbild: in echter Bildschirmgröße gezeichnet, beim Drehen des Handys noch einmal
+    let gk = null; const voll = $('grafik'), flaeche = voll.querySelector('.gv');
+    function grafik() {
+      if (!voll.open) return;
+      flaeche.innerHTML = verlauf(gk, flaeche.clientWidth, Math.max(120, flaeche.clientHeight));
+      const b = voll.querySelector('[data-seite][aria-pressed="true"]'), p = voll.querySelector('.gp'); if (b) p.scrollLeft = b.dataset.seite * p.clientWidth; // gewählte Seite übersteht das Drehen
+    }
+    function grossZeigen(k) {
+      gk = k; feld.blur(); voll.querySelector('h2').innerHTML = fest(k.titel) + '<small>' + wann(k) + '</small>';
+      voll.querySelector('.gk').innerHTML = [[k.watt, 'W', 'Ø'], [k.np, 'W', 'NP'], [k.puls, '', 'Ø Puls'], [k.pulsMax, '', 'max'], [k.kcal, 'kcal', 'Verbrannt']].filter(x => x[0]).map(x => '<div><b>' + x[0] + (x[1] ? '<small>\u00a0' + x[1] + '</small>' : '') + '</b>' + x[2] + '</div>').join('');
+      voll.querySelector('.gu').innerHTML = werteblock(k); voll.showModal(); grafik();
+    }
+    // Wischen und Tippen zwischen Intervallen und Zonen, in der Sprechblase wie im Vollbild
+    document.addEventListener('scroll', e => { const p = e.target; if (!p.classList || !p.classList.contains('gp') || p.scrollWidth <= p.clientWidth + 1) return; const n = Math.round(p.scrollLeft / p.clientWidth); p.parentNode.classList.toggle('zwei', n === 1);
+      p.parentNode.querySelectorAll('[data-seite]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.seite === n)); }, true);
+    document.addEventListener('click', e => { const b = e.target.closest('[data-seite]'); if (!b) return; const p = b.closest('.gt').querySelector('.gp');
+      p.scrollTo({ left: b.dataset.seite * p.clientWidth, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
+    window.addEventListener('resize', grafik);
+    voll.querySelector('.gx').addEventListener('click', () => voll.close());
     const zettel = $('merk');
     $('merkKnopf').addEventListener('click', () => { feld.blur(); zeichneMerk(); zettel.showModal(); });
     zettel.addEventListener('click', e => { if (e.target === zettel || e.target.closest('button')) zettel.close(); });
@@ -342,7 +420,7 @@
     window.PROFIL = profil;
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap'; document.head.appendChild(l); // erst hier: bei schlechtem Netz soll die Schrift den Start nicht aufhalten
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=d74403c309'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=683bf1f126'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
