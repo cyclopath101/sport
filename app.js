@@ -458,11 +458,12 @@ function drawPlanCore(){
   var sel=PLM||plSel||(plWk?fd(m0):fd(t));
   for(var i=0;i<7;i++){var day=m0+i*DAY,k=fd(day),its=all.filter(function(x){return x.d===k});
     h+='<button type="button" class="pd'+(day===t?" now":"")+(its.length?"":" emp")+'" data-d="'+k+'" aria-pressed="'+(k===sel)+'"><span class="dn"><b>'+WD[i]+'</b> '+dm(day)+'</span><span class="pis">'+(its.length?its.map(function(x){
-      var mz=mainZone(x.steps,x.ref||S.ftp);if(x.wp)wpUsed=true;return '<span class="pit'+(mz>=0?" zc":"")+(x.wp?" wpd":"")+(x.opt?" opt":"")+'"'+(mz>=0?' style="background:'+ZC[mz]+'"':"")+'>'+(function(){var p=plSplit(String(x.name)),l2=p[1]||(x.durTxt?String(x.durTxt):x.sec>0?hm(x.sec):"");var ww=workW(x);if(ww&&l2){var pi=l2.indexOf(" (");l2=pi>0?l2.slice(0,pi)+" @ "+ww+"W"+l2.slice(pi):l2+" @ "+ww+"W"}return esc(p[0])+(l2?"<span>"+esc(l2)+"</span>":"")})()+"</span>"}).join(""):'<span class="no" aria-label="nichts geplant">–</span>')+"</span></button>"}
+      var mz=mainZone(x.steps,x.ref||S.ftp);if(x.wp)wpUsed=true;var nm=plSplit(String(x.name));return '<span class="pit'+(x.wp?" wpd":"")+(x.opt?" opt":"")+'" title="'+esc(String(x.name))+'" style="--h:'+((x.sec||0)/3600).toFixed(2)+(mz>=0?";--z:"+ZC[mz]:"")+'"><span class="pn">'+esc(nm[0])+'</span>'+(mz>=0?'<span class="pz">'+ZN[mz]+'</span>':"")+'<span>'+(x.sec>0?hm(x.sec).replace(" h",'<span class="vh"> h</span>'):esc(x.durTxt||""))+'</span></span>'}).join(""):'<span class="no" aria-label="nichts geplant">–</span>')+"</span></button>"}
   $("plW").innerHTML=h;
+  (function(){var z=-1;all.forEach(function(x){if(x.d===fd(t))z=Math.max(z,mainZone(x.steps,x.ref||S.ftp))});document.documentElement.style.setProperty("--heute",z>=0?ZC[z]:"#8b8b86")})();
   var up=S.plan&&S.plan.updated,at=S.plan&&+S.plan.at;
   $("plSub").textContent=(!up?"Noch kein Stand":"Stand "+d2(pd(up))+(at>0?", "+("0"+new Date(at).getHours()).slice(-2)+":"+("0"+new Date(at).getMinutes()).slice(-2)+" Uhr":""))+(wpUsed?" · gestrichelt: Entwurf aus dem Wochenplan":"");
-  $("plW").querySelectorAll(".pd").forEach(function(b){b.addEventListener("click",function(){plSel=b.getAttribute("data-d");drawPlan();try{$("tHead").scrollIntoView({block:"nearest",behavior:"smooth"})}catch(e){}})});
+  $("plW").querySelectorAll(".pd").forEach(function(b){b.addEventListener("click",function(){var k=b.getAttribute("data-d");plSel=k;drawPlan();var n=$("plW").querySelector('[data-d="'+k+'"]');if(n)n.focus({preventScroll:true})})});
   var isT=sel===fd(t),di=Math.round((pd(sel)-m0)/DAY),its2=all.filter(function(x){return x.d===sel}),box=$("tBody");
   $("tHead").textContent=isT?"Heute":WDL[(di%7+7)%7]+", "+dm(pd(sel));$("tBack").hidden=isT;
   var info=$("tInfo");
@@ -633,7 +634,7 @@ function icuLoad(){
   .catch(function(){}).then(function(){icuBusy=false;return iok});
 }
 /* ---------- Stand heute ---------- */
-function greet(){var h=new Date().getHours();$("greet").textContent=(h<6?"Gute Nacht":h<12?"Guten Morgen":h<14?"Guten Mittag":h<18?"Guten Nachmittag":"Guten Abend")+(PROFIL.name?" "+PROFIL.name:"")}
+function greet(){$("datum").textContent=new Date().toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});var h=new Date().getHours();$("greet").textContent=(h<6?"Gute Nacht":h<12?"Guten Morgen":h<14?"Guten Mittag":h<18?"Guten Nachmittag":"Guten Abend")+(PROFIL.name?" "+PROFIL.name:"")}
 function d2(t){return dm(t)+String(new Date(t).getUTCFullYear()).slice(2)}
 function sdev(a,mu){return Math.sqrt(a.reduce(function(x,v){return x+(v-mu)*(v-mu)},0)/a.length)}
 function baseline(idx,needSleep){
@@ -687,7 +688,7 @@ function drawWkZones(t){
   var tot=z.reduce(function(a,b){return a+b},0),el=$("wkZ"),ws=sumRows(m0,t).sec;$("wkT").textContent=ws>0?hm(ws):"";
   if(!tot){el.innerHTML='<p class="wkzn">'+(miss?"Fahrtdaten werden geladen …":"Diese Woche noch keine Fahrt mit Leistung.")+'</p>';return}
   var bar='<div class="wkzbw"><div class="wkzb" role="img" aria-label="Anteile der Zonen">'+z.map(function(s,i){return s?'<span style="width:'+(s/tot*100).toFixed(2)+'%;background:'+ZC[i]+'"></span>':""}).join("")+'</div></div>';
-  var rows="";for(var i=5;i>=0;i--)rows+='<div class="wkzr"><i style="background:'+ZC[i]+'"></i><span class="zn">'+ZN[i]+'</span><b>'+hm(z[i])+'</b><span class="zp">'+Math.round(z[i]/tot*100)+' %</span></div>';
+  var rows="";for(var i=5;i>=0;i--)rows+='<div class="wkzr"><i style="--z:'+ZC[i]+';--p:'+(z[i]/tot*100).toFixed(1)+'%"></i><span class="zn">'+ZN[i]+'</span><b>'+hm(z[i])+'</b><span class="zp">'+Math.round(z[i]/tot*100)+' %</span></div>';
   var st="";if(stA){var sd=new Date(stA);st='<p class="wkst">Stand '+("0"+sd.getDate()).slice(-2)+"."+("0"+(sd.getMonth()+1)).slice(-2)+". "+("0"+sd.getHours()).slice(-2)+":"+("0"+sd.getMinutes()).slice(-2)+'</p>'}
   el.innerHTML=bar+rows+(miss?'<p class="wkzn">'+miss+' Fahrt'+(miss>1?"en":"")+' noch nicht geladen</p>':"")+st;
 }
