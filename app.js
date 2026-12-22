@@ -827,6 +827,7 @@ wxHead();
 $("wxRe").addEventListener("click",function(){wxMsg("Wetter wird geladen …");wxLoad()});
 $("wxForm").addEventListener("submit",function(ev){ev.preventDefault();var q=$("wxQ").value.trim().slice(0,60);if(q){wxSearch(q);$("wxQ").value=""}});
 setInterval(function(){if(!document.hidden){wxLoad();icuLoad()}},15*60000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)icuLoad()});
 function setPage(n,keep){S.page=1;$("pg1").hidden=false;$("pg2").hidden=true;if(!keep){try{window.scrollTo(0,0)}catch(e){}}render()}
 var rfT=0;$("rf").addEventListener("click",function(){var b=$("rf");if(b.classList.contains("busy"))return;b.classList.add("busy");b.disabled=true;clearTimeout(rfT);$("rfMsg").textContent="Aktualisiere alle Daten …";
   function g(f){try{var r=f&&f();return r&&r.then?r.then(function(v){return v},function(){return false}):Promise.resolve(f?false:null)}catch(e){return Promise.resolve(false)}}
