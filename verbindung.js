@@ -140,8 +140,9 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=8efcf96209'; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=f9a70e8d8b'; document.body.appendChild(s);
     abgleich();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
   function verbinden(hinweis) {
     const v = document.createElement('div');

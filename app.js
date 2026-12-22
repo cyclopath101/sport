@@ -388,9 +388,10 @@ function fbBody(o){var t=fd(today());if(String(o.x.d)!==t)return "";var k=fbKey(
   return FBOPEN===k?fbForm(k).replace('<form class="fbf" ','<form class="fbf" data-d="'+esc(o.x.d)+'" data-n="'+esc(String(o.x.name))+'" data-a="'+esc(o.act&&o.act.id?o.act.id:"")+'" '):fbSum(S.fb[k])+fbReply(o,k)}
 var FBCTX={},FBASK={},FBR={};
 /* Rückmeldung von Chad: startet nach dem Absenden, sobald die Fahrt in den Daten ist */
-function fbAuto(o,k){var r=S.fb[k];if(!r||r.reply||!o.act||FBASK[k]||Date.now()-(+r.at||0)>2*86400000)return;FBASK[k]="wait";setTimeout(function(){fbAsk(k)},0)}
+function fbAuto(o,k){return;var r=S.fb[k];if(!r||r.reply||!o.act||FBASK[k]||Date.now()-(+r.at||0)>2*86400000)return;FBASK[k]="wait";setTimeout(function(){fbAsk(k)},0)}
 function fbReply(o,k){var r=S.fb[k];if(!r)return "";var st=FBASK[k],t=st==="run"||st==="err"?FBR[k]:r.reply||"";
-  if(!t&&!o.act)t="Die Rückmeldung startet, sobald die Fahrt in den Daten ist (stündlich aus intervals.icu). Dafür das Dashboard später einfach wieder öffnen.";
+  if(!t&&!o.act)t="Die Rückmeldung startet, sobald die Fahrt in den Daten ist (stündlich aus intervals.icu). Dafür die App später einfach wieder öffnen.";
+  if(!t)t="Gespeichert. Chad antwortet hier, meist innerhalb einer Stunde (7 bis 23 Uhr).";
   if(!t)return "";return '<p class="fbrep" data-fbr="'+esc(k)+'">'+esc(t)+(st==="err"?'<br><button type="button" data-fbq="'+esc(k)+'">Erneut versuchen</button>':"")+"</p>"}
 function fbShow(k){document.querySelectorAll("[data-fbr]").forEach(function(p){if(p.getAttribute("data-fbr")===k)p.textContent=FBR[k]})}
 function fbAsk(k){var o=FBCTX[k],r=S.fb[k];if(!o||!o.act||!r||FBASK[k]==="run")return;FBASK[k]="run";FBR[k]="Chad schaut sich das Training an …";drawPlan();
