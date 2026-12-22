@@ -17,7 +17,7 @@
   function pruefe() { clearTimeout(ruhe); if (bereit && !offen) ruhe = setTimeout(fertig, 400); }
   function zaehle(p) { offen++; clearTimeout(ruhe); const z = () => { offen--; pruefe(); }; p.then(z, z); return p; }
   // ───────── Laufente: zeigt beim Laden den letzten gespeicherten Stand und wechselt, sobald neue Werte da sind ─────────
-  const ente = document.querySelector('.ente'), lage = document.getElementById('lage'), EK = 'sport.ente', RK = 'sport.regen';
+  const ente = document.querySelector('.ente'), EK = 'sport.ente', RK = 'sport.regen';
   const json = k => { try { return JSON.parse(lies(k)); } catch (e) { return null; } };
   const zwei = n => String(n).padStart(2, '0'), datum = d => d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate());
   function zeigeEnte() {
@@ -25,7 +25,6 @@
     const frisch = s.nacht && s.nacht >= datum(new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1)), form = frisch ? s.form : null;
     const bis = new Date(+jetzt + 4 * 36e5), std = d => datum(d) + 'T' + zwei(d.getHours()), regen = (json(RK) || []).some(h => h.slice(0, 13) >= std(jetzt) && h.slice(0, 13) <= std(bis));
     ente.dataset.gang = gang || 'gehen'; ente.dataset.form = form || 'normal'; ente.toggleAttribute('data-regen', regen);
-    lage.textContent = [{ schlendern: 'Heute frei', gehen: 'Heute Training', rennen: 'Heute Intervalle' }[gang], { fit: 'gut erholt', normal: 'Erholung okay', muede: 'etwas müde', platt: 'ziemlich platt' }[form], regen && 'Regen in Sicht'].filter(Boolean).join(' · ');
   }
   zeigeEnte();
   window.__enteStand = o => { const t = JSON.stringify(o); if (t !== lies(EK)) { schreib(EK, t); if (laden) zeigeEnte(); } };
@@ -178,7 +177,7 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=76109ad5ef'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=5b4509ea52'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
