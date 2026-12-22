@@ -192,14 +192,14 @@
   function chatStart() {
     const $ = id => document.getElementById(id), box = $('chat'), liste = $('chatListe'), feld = $('chatFeld'), tab1 = $('tab1'), tab2 = $('tab2'), CK = 'sport.chat';
     const alt = json(CK) || {}, sprung = $('chatRunter');
-    let nachr = alt.nachr || [], merk = alt.merk || [], offen = alt.offen || [], gelesen = alt.gelesen || 0, auf = false, uhr = 0, laeuft = false, bild = '', fehler = {};
+    let nachr = alt.nachr || [], merk = alt.merk || [], offen = alt.offen || [], gelesen = alt.gelesen || 0, auf = false, uhr = 0, laeuft = false, bild = '', fehler = {}, zug = 0; // zug zählt eigene Änderungen: eine ältere Abfrage darf sie nicht überschreiben
     offen.forEach(n => { n.fehlt = true; }); // beim Schließen der App nicht mehr bestätigt: erneut senden ist gefahrlos, das Script erkennt die id
     const merkeChat = () => schreib(CK, JSON.stringify({ nachr: nachr.slice(-100), merk, offen, gelesen }));
     const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
     const tagT = d => { const [j, m, t] = d.split('-').map(Number); return new Date(j, m - 1, t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }); };
-    const letzteAntwort = () => nachr.reduce((a, n, i) => n.von === 'chad' ? Math.max(a, nachr.findIndex(x => x.id === n.auf)) : a, -1);
+    const beantwortet = () => new Set(nachr.flatMap(n => n.von !== 'chad' ? [] : n.fuer || nachr.slice(0, nachr.findIndex(x => x.id === n.auf) + 1).map(x => x.id)));
     // Chad arbeitet gerade: geweckt, noch ohne Antwort, und noch keine 10 Minuten her
-    const wartet = () => { const l = letzteAntwort(); return nachr.some((n, i) => i > l && n.von === 'ich' && n.geweckt && Date.now() - n.at < 6e5); };
+    const wartet = () => { const b = beantwortet(); return nachr.some(n => n.von === 'ich' && !b.has(n.id) && n.geweckt && Date.now() - (n.geweckt === true ? n.at : n.geweckt) < 6e5); };
     const HAKEN = { uhr: ['wird gesendet', '<circle cx="8" cy="6" r="4.6"/><path d="M8 3.400V6l1.700 1"/>'], eins: ['gespeichert', '<path d="M4 6.500l2.800 2.800L12.500 3"/>'],
       zwei: ['bei Chad', '<path d="M1 6.500l2.800 2.800L9.500 3M7.200 8.700l.6.600L13.500 3"/>'], blau: ['von Chad beantwortet', '<path d="M1 6.500l2.800 2.800L9.500 3M7.200 8.700l.6.600L13.500 3"/>'] };
     const haken = a => '<svg class="haken ' + a + '" viewBox="0 0 15 12" role="img" aria-label="' + HAKEN[a][0] + '">' + HAKEN[a][1] + '</svg>';
@@ -212,20 +212,20 @@
           : '<div class="vork"><button type="button" data-v="nein" data-id="' + esc(n.id) + '">Nein</button><button type="button" class="ja" data-v="ja" data-id="' + esc(n.id) + '">Eintragen</button></div>' + (fehler[n.id] ? '<p class="vorf" role="alert">' + esc(fehler[n.id]) + '</p>' : '')) + '</div>';
     }
     function zeichne() {
-      const l = letzteAntwort(), alle = nachr.concat(offen), heute = datum(new Date()), gestern = datum(new Date(Date.now() - 864e5)), w = wartet();
+      const b = beantwortet(), alle = nachr.concat(offen), heute = datum(new Date()), gestern = datum(new Date(Date.now() - 864e5)), w = wartet();
       let h = '', tagV = '', vonV = '';
       alle.forEach((n, i) => {
         const d = new Date(n.at), k = datum(d), ich = n.von !== 'chad', p = i >= nachr.length;
         if (k !== tagV) { h += '<p class="cht"><span>' + (k === heute ? 'Heute' : k === gestern ? 'Gestern' : d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></p>'; tagV = k; vonV = ''; }
         h += '<div class="bl ' + (ich ? 'ich' : 'er') + (vonV === n.von ? '' : ' erst') + '"><span class="vh">' + (ich ? 'Du: ' : 'Chad: ') + '</span><span class="tx">' + esc(n.text) + '</span>' + (n.vorschlag ? vorschlag(n) : '')
-          + '<span class="zt">' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()) + (ich ? haken(p ? 'uhr' : i <= l ? 'blau' : n.geweckt ? 'zwei' : 'eins') : '') + '</span></div>';
+          + '<span class="zt">' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()) + (ich ? haken(p ? 'uhr' : b.has(n.id) ? 'blau' : n.geweckt ? 'zwei' : 'eins') : '') + '</span></div>';
         if (p && n.fehlt) h += '<button type="button" class="nochmal" data-nochmal="' + esc(n.id) + '">Nicht gesendet. Nochmal versuchen</button>';
         vonV = n.von;
       });
       const letzte = nachr[nachr.length - 1];
       if (!alle.length) h = '<p class="chleer">Schreib Chad, was dich beschäftigt: dein Training, deine Woche, deine Beine.</p>';
       else if (w) h += '<div class="bl er erst punkte"><span class="vh">Chad schreibt</span><i></i><i></i><i></i></div>';
-      else if (!offen.length && letzte && letzte.von === 'ich') h += '<p class="cht hin"><span>Chad antwortet beim nächsten stündlichen Lauf (7 bis 23 Uhr).</span></p>';
+      else if (!offen.length && letzte && letzte.von === 'ich') h += '<p class="cht hin"><span>Chad antwortet spätestens in einer Stunde (7 bis 23 Uhr).</span></p>';
       $('chatStatus').textContent = w ? 'schreibt …' : 'Radsport-Coach';
       if (h !== bild) { // nur bei Änderung, damit aufgeklappte Abläufe offen bleiben
         const unten = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 90; bild = h; liste.innerHTML = h; if (unten) runter();
@@ -240,15 +240,18 @@
       $('merkListe').innerHTML = merk.length ? '<ul>' + merk.map(m => '<li>' + esc(m.text) + '<em>seit ' + m.seit.split('-').reverse().join('.') + '</em></li>').join('') + '</ul>' : '<p>Noch leer. Chad notiert sich hier, was länger gilt.</p>';
     }
     function nimm(d) { nachr = d.nachrichten || []; merk = d.merk || []; zeichneMerk(); offen = offen.filter(o => !nachr.some(n => n.id === o.id)); merkeChat(); zeichne(); }
-    // Abholen: alle 5 s, solange Chad schreibt, sonst jede Minute im offenen Chat; im Hintergrund gar nicht
-    function plane() { clearTimeout(uhr); if (document.hidden) return; const w = wartet(); if (w || auf) uhr = setTimeout(hole, w ? 5000 : 60000); }
-    function hole() {
+    // Abholen: solange Chad schreibt, hält das Script die Anfrage offen, bis die Antwort da ist; sonst jede Minute im offenen Chat; im Hintergrund gar nicht
+    function plane(ms) { clearTimeout(uhr); if (document.hidden) return; const w = wartet(); if (w || auf) uhr = setTimeout(hole, w ? ms || 300 : 60000, w); }
+    function hole(warte) {
       if (laeuft) return Promise.resolve(); laeuft = true;
-      return api('chat').then(nimm, () => {}).then(() => { laeuft = false; zeichne(); plane(); });
+      const z = zug; let ms = 0, sichern = false;
+      return (warte === true ? anfrage({ fn: 'chatWarten', args: [], schluessel: lies(K) }) : api('chat')) // das lange Warten zählt nicht für den Ladebildschirm
+        .then(d => { if (z === zug) { nimm(d); sichern = !!d.vorlaeufig; } }, () => { ms = 5000; })
+        .then(() => { laeuft = false; if (sichern) return hole(); zeichne(); plane(ms); });
     }
     function sendeNachricht(n) {
-      n.fehlt = false; zeichne(); runter();
-      return api('chatSenden', n.id, n.text).then(nimm, e => { n.fehlt = true; merkeChat(); zeichne(); runter(); }).then(plane);
+      n.fehlt = false; zug++; zeichne(); runter();
+      return api('chatSenden', n.id, n.text).then(d => { zug++; nimm(d); }, e => { n.fehlt = true; merkeChat(); zeichne(); runter(); }).then(() => plane());
     }
     function absenden() {
       const text = feld.value.trim(); if (!text) return;
@@ -275,7 +278,8 @@
       if (!b.dataset.v) return;
       const id = b.dataset.id, ja = b.dataset.v === 'ja'; delete fehler[id];
       b.parentNode.querySelectorAll('button').forEach(x => { x.disabled = true; }); if (ja) b.textContent = 'Trage ein …';
-      api('vorschlag', id, ja).then(l => { nimm(l); if (ja && window.__planNeu) window.__planNeu(); }, x => { fehler[id] = x.message || 'Das hat nicht geklappt.'; bild = ''; zeichne(); });
+      zug++;
+      api('vorschlag', id, ja).then(l => { zug++; nimm(l); if (ja && window.__planNeu) window.__planNeu(); }, x => { fehler[id] = x.message || 'Das hat nicht geklappt.'; bild = ''; zeichne(); });
     });
     // Tastatur am Handy: der Chat füllt genau den sichtbaren Bereich, die Reiter machen solange Platz
     const vv = window.visualViewport, mass = () => { const u = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 90; box.style.setProperty('--vh', vv.height + 'px'); box.style.setProperty('--vt', vv.offsetTop + 'px'); if (u) runter(); };
@@ -294,7 +298,7 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=dcccafa5d3'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=51246c3d61'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }

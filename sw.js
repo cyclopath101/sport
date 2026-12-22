@@ -1,5 +1,5 @@
 // Hält nur die Oberfläche vor, damit die App auch bei schlechtem Netz startet. Trainingsdaten laufen hier nie durch.
-const CACHE = 'sport-dcccafa5d3';
+const CACHE = 'sport-51246c3d61';
 const DATEIEN = ['./', 'index.html', 'config.js', 'verbindung.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'ente-sitzt.svg', 'ente-schlaeft.svg', 'ente-cappuccino.svg', 'ente-badet.svg', 'ente-sonnt.svg', 'ente-spielt-bass.svg', 'ente-isst-pizza.svg', 'ente-fest.svg', 'ente-rpe.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys()
