@@ -762,8 +762,9 @@ function enteStand(){
 }
 /* Freie Tage: fester Wechsel nach Datum (auf jedem Gerät gleich). Jede Woche ein Bild weiter, sonst hätte jeder Wochentag immer dasselbe; sechs Tage hintereinander sind immer verschieden */
 var RUHE=[["ente-sitzt.svg",919,1087],["ente-schlaeft.svg",1300,690],["ente-cappuccino.svg",860,1110],["ente-badet.svg",950,1170],["ente-spielt-bass.svg",960,1090],["ente-sonnt.svg",1380,1420],["ente-isst-pizza.svg",1140,1090]];
+/* Festbild nur am ersten Tag eines mehrtägigen Festes, sonst gäbe es an freien Feiertagen mehrmals dasselbe Bild */
 function ruheBild(t){var d=Math.round(t/864e5),b=RUHE[(d+Math.floor(d/7))%RUHE.length],f=window.__fest(t),a=b[0]+(f.muetze?"#m":"");
-  if(f.motiv){b=["ente-fest.svg",1240,1210];a=b[0]+"#"+f.motiv+(f.muetze?"-m":"")}
+  if(f.motiv&&![1,2,3,4,5].some(function(i){return window.__fest(t-i*864e5).motiv===f.motiv})){b=["ente-fest.svg",1240,1210];a=b[0]+"#"+f.motiv+(f.muetze?"-m":"")}
   return '<img class="sitzt'+(b[0]==="ente-sitzt.svg"?" atmet":"")+'" src="'+a+'" width="'+b[1]+'" height="'+b[2]+'" style="--q:'+(b[1]/b[2]).toFixed(3)+'" alt="">'}
 /* RPE-Formular: zu jeder Stufe eine Ente */
 function rpeBild(n){return +n>=1&&+n<=10?"ente-rpe.svg#r"+(+n)+(window.__fest(today()).muetze?"-m":""):""}
@@ -827,7 +828,7 @@ wxHead();
 $("wxRe").addEventListener("click",function(){wxMsg("Wetter wird geladen …");wxLoad()});
 $("wxForm").addEventListener("submit",function(ev){ev.preventDefault();var q=$("wxQ").value.trim().slice(0,60);if(q){wxSearch(q);$("wxQ").value=""}});
 setInterval(function(){if(!document.hidden){wxLoad();icuLoad()}},15*60000);
-document.addEventListener("visibilitychange",function(){if(!document.hidden)icuLoad()});
+document.addEventListener("visibilitychange",function(){if(!document.hidden)icuLoad()});window.__planNeu=icuLoad;
 function setPage(n,keep){S.page=1;$("pg1").hidden=false;$("pg2").hidden=true;if(!keep){try{window.scrollTo(0,0)}catch(e){}}render()}
 var rfT=0;$("rf").addEventListener("click",function(){var b=$("rf");if(b.classList.contains("busy"))return;b.classList.add("busy");b.disabled=true;clearTimeout(rfT);$("rfMsg").textContent="Aktualisiere alle Daten …";
   function g(f){try{var r=f&&f();return r&&r.then?r.then(function(v){return v},function(){return false}):Promise.resolve(f?false:null)}catch(e){return Promise.resolve(false)}}

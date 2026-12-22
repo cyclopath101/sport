@@ -188,12 +188,114 @@
   };
   window.claude = { use: name => new Promise(r => setTimeout(() => r(name === 'db' ? db : name === 'mcp' ? mcp : null), 0)) };
 
+  // ───────── Coach Chad: Chat über das Google-Script; Chad antwortet als Cloud-Task, die App holt die Antwort ab ─────────
+  function chatStart() {
+    const $ = id => document.getElementById(id), box = $('chat'), liste = $('chatListe'), feld = $('chatFeld'), tab1 = $('tab1'), tab2 = $('tab2'), CK = 'sport.chat';
+    const alt = json(CK) || {}, sprung = $('chatRunter');
+    let nachr = alt.nachr || [], merk = alt.merk || [], offen = alt.offen || [], gelesen = alt.gelesen || 0, auf = false, uhr = 0, laeuft = false, bild = '', fehler = {};
+    offen.forEach(n => { n.fehlt = true; }); // beim Schließen der App nicht mehr bestätigt: erneut senden ist gefahrlos, das Script erkennt die id
+    const merkeChat = () => schreib(CK, JSON.stringify({ nachr: nachr.slice(-100), merk, offen, gelesen }));
+    const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+    const tagT = d => { const [j, m, t] = d.split('-').map(Number); return new Date(j, m - 1, t).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' }); };
+    const letzteAntwort = () => nachr.reduce((a, n, i) => n.von === 'chad' ? Math.max(a, nachr.findIndex(x => x.id === n.auf)) : a, -1);
+    // Chad arbeitet gerade: geweckt, noch ohne Antwort, und noch keine 10 Minuten her
+    const wartet = () => { const l = letzteAntwort(); return nachr.some((n, i) => i > l && n.von === 'ich' && n.geweckt && Date.now() - n.at < 6e5); };
+    const HAKEN = { uhr: ['wird gesendet', '<circle cx="8" cy="6" r="4.6"/><path d="M8 3.400V6l1.700 1"/>'], eins: ['gespeichert', '<path d="M4 6.500l2.800 2.800L12.500 3"/>'],
+      zwei: ['bei Chad', '<path d="M1 6.500l2.800 2.800L9.500 3M7.200 8.700l.6.600L13.500 3"/>'], blau: ['von Chad beantwortet', '<path d="M1 6.500l2.800 2.800L9.500 3M7.200 8.700l.6.600L13.500 3"/>'] };
+    const haken = a => '<svg class="haken ' + a + '" viewBox="0 0 15 12" role="img" aria-label="' + HAKEN[a][0] + '">' + HAKEN[a][1] + '</svg>';
+
+    function vorschlag(n) {
+      const v = n.vorschlag, zeile = a => a.typ === 'verschieben' ? ['Verschieben', a.alt, tagT(a.von) + ' → ' + tagT(a.datum)] : a.typ === 'neu' ? ['Neu', a.name, tagT(a.datum), a.beschreibung] : ['Ändern', a.name, tagT(a.von) + (a.alt !== a.name ? ', bisher: ' + a.alt : ''), a.beschreibung];
+      return '<div class="vor"><p class="vort">Vorschlag für deinen Plan</p>' + v.aktionen.map(a => { const z = zeile(a);
+        return '<div class="vorz"><span>' + z[0] + '</span><b>' + esc(z[1]) + '</b><em>' + esc(z[2]) + '</em>' + (z[3] ? '<details><summary>Ablauf</summary><pre>' + esc(z[3]) + '</pre></details>' : '') + '</div>'; }).join('')
+        + (v.status ? '<p class="vors">' + (v.status === 'ja' ? 'Eingetragen in intervals.icu' : 'Nicht eingetragen') + '</p>'
+          : '<div class="vork"><button type="button" data-v="nein" data-id="' + esc(n.id) + '">Nein</button><button type="button" class="ja" data-v="ja" data-id="' + esc(n.id) + '">Eintragen</button></div>' + (fehler[n.id] ? '<p class="vorf" role="alert">' + esc(fehler[n.id]) + '</p>' : '')) + '</div>';
+    }
+    function zeichne() {
+      const l = letzteAntwort(), alle = nachr.concat(offen), heute = datum(new Date()), gestern = datum(new Date(Date.now() - 864e5)), w = wartet();
+      let h = '', tagV = '', vonV = '';
+      alle.forEach((n, i) => {
+        const d = new Date(n.at), k = datum(d), ich = n.von !== 'chad', p = i >= nachr.length;
+        if (k !== tagV) { h += '<p class="cht"><span>' + (k === heute ? 'Heute' : k === gestern ? 'Gestern' : d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></p>'; tagV = k; vonV = ''; }
+        h += '<div class="bl ' + (ich ? 'ich' : 'er') + (vonV === n.von ? '' : ' erst') + '"><span class="vh">' + (ich ? 'Du: ' : 'Chad: ') + '</span><span class="tx">' + esc(n.text) + '</span>' + (n.vorschlag ? vorschlag(n) : '')
+          + '<span class="zt">' + zwei(d.getHours()) + ':' + zwei(d.getMinutes()) + (ich ? haken(p ? 'uhr' : i <= l ? 'blau' : n.geweckt ? 'zwei' : 'eins') : '') + '</span></div>';
+        if (p && n.fehlt) h += '<button type="button" class="nochmal" data-nochmal="' + esc(n.id) + '">Nicht gesendet. Nochmal versuchen</button>';
+        vonV = n.von;
+      });
+      const letzte = nachr[nachr.length - 1];
+      if (!alle.length) h = '<p class="chleer">Schreib Chad, was dich beschäftigt: dein Training, deine Woche, deine Beine.</p>';
+      else if (w) h += '<div class="bl er erst punkte"><span class="vh">Chad schreibt</span><i></i><i></i><i></i></div>';
+      else if (!offen.length && letzte && letzte.von === 'ich') h += '<p class="cht hin"><span>Chad antwortet beim nächsten stündlichen Lauf (7 bis 23 Uhr).</span></p>';
+      $('chatStatus').textContent = w ? 'schreibt …' : 'Radsport-Coach';
+      if (h !== bild) { // nur bei Änderung, damit aufgeklappte Abläufe offen bleiben
+        const unten = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 90; bild = h; liste.innerHTML = h; if (unten) runter();
+      }
+      const neu = nachr.filter(n => n.von === 'chad' && n.at > gelesen).length;
+      if (auf && neu) { gelesen = Math.max(...nachr.map(n => n.von === 'chad' ? n.at : 0)); merkeChat(); }
+      $('chatNeu').textContent = auf || !neu ? '' : neu; $('chatNeu').hidden = auf || !neu;
+      tab2.setAttribute('aria-label', 'Coach Chad' + (auf || !neu ? '' : ', ' + neu + (neu === 1 ? ' neue Nachricht' : ' neue Nachrichten')));
+    }
+    const runter = () => { liste.scrollTop = liste.scrollHeight; };
+    function zeichneMerk() {
+      $('merkListe').innerHTML = merk.length ? '<ul>' + merk.map(m => '<li>' + esc(m.text) + '<em>seit ' + m.seit.split('-').reverse().join('.') + '</em></li>').join('') + '</ul>' : '<p>Noch leer. Chad notiert sich hier, was länger gilt.</p>';
+    }
+    function nimm(d) { nachr = d.nachrichten || []; merk = d.merk || []; zeichneMerk(); offen = offen.filter(o => !nachr.some(n => n.id === o.id)); merkeChat(); zeichne(); }
+    // Abholen: alle 5 s, solange Chad schreibt, sonst jede Minute im offenen Chat; im Hintergrund gar nicht
+    function plane() { clearTimeout(uhr); if (document.hidden) return; const w = wartet(); if (w || auf) uhr = setTimeout(hole, w ? 5000 : 60000); }
+    function hole() {
+      if (laeuft) return Promise.resolve(); laeuft = true;
+      return api('chat').then(nimm, () => {}).then(() => { laeuft = false; zeichne(); plane(); });
+    }
+    function sendeNachricht(n) {
+      n.fehlt = false; zeichne(); runter();
+      return api('chatSenden', n.id, n.text).then(nimm, e => { n.fehlt = true; merkeChat(); zeichne(); runter(); }).then(plane);
+    }
+    function absenden() {
+      const text = feld.value.trim(); if (!text) return;
+      const n = { id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), von: 'ich', text, at: Date.now() };
+      offen.push(n); merkeChat(); feld.value = ''; hoehe(); sendeNachricht(n);
+    }
+    function hoehe() { feld.style.height = 'auto'; feld.style.height = Math.min(feld.scrollHeight, 132) + 'px'; $('chatSenden').disabled = !feld.value.trim(); }
+    function zeige(an) {
+      auf = an; box.hidden = !an; document.documentElement.classList.toggle('imchat', an);
+      document.querySelectorAll('.kopf,#pg1').forEach(x => { x.inert = an; });
+      tab1.setAttribute('aria-pressed', !an); tab2.setAttribute('aria-pressed', an);
+      if (an) { hoehe(); zeichne(); runter(); hole(); } else { feld.blur(); plane(); }
+    }
+    tab1.addEventListener('click', () => { if (auf) zeige(false); });
+    tab2.addEventListener('click', () => { if (auf) runter(); else zeige(true); });
+    $('chatForm').addEventListener('submit', e => { e.preventDefault(); absenden(); feld.focus(); });
+    feld.addEventListener('input', hoehe);
+    feld.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); absenden(); } });
+    liste.addEventListener('scroll', () => { sprung.hidden = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 240; }, { passive: true });
+    sprung.addEventListener('click', runter);
+    liste.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.nochmal) { const n = offen.find(x => x.id === b.dataset.nochmal); if (n) sendeNachricht(n); return; }
+      if (!b.dataset.v) return;
+      const id = b.dataset.id, ja = b.dataset.v === 'ja'; delete fehler[id];
+      b.parentNode.querySelectorAll('button').forEach(x => { x.disabled = true; }); if (ja) b.textContent = 'Trage ein …';
+      api('vorschlag', id, ja).then(l => { nimm(l); if (ja && window.__planNeu) window.__planNeu(); }, x => { fehler[id] = x.message || 'Das hat nicht geklappt.'; bild = ''; zeichne(); });
+    });
+    // Tastatur am Handy: der Chat füllt genau den sichtbaren Bereich, die Reiter machen solange Platz
+    const vv = window.visualViewport, mass = () => { const u = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 90; box.style.setProperty('--vh', vv.height + 'px'); box.style.setProperty('--vt', vv.offsetTop + 'px'); if (u) runter(); };
+    if (vv) { vv.addEventListener('resize', mass); vv.addEventListener('scroll', mass); mass(); }
+    const tippt = an => { if (matchMedia('(pointer:coarse)').matches) { document.documentElement.classList.toggle('tippt', an); runter(); } };
+    feld.addEventListener('focus', () => tippt(true)); feld.addEventListener('blur', () => tippt(false));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(uhr); else hole(); });
+    $('rf').addEventListener('click', hole);
+    const zettel = $('merk');
+    $('merkKnopf').addEventListener('click', () => { feld.blur(); zeichneMerk(); zettel.showModal(); });
+    zettel.addEventListener('click', e => { if (e.target === zettel || e.target.closest('button')) zettel.close(); });
+    zeichne(); hole();
+  }
+
   // ───────── Start: verbunden → Profil → Seite ─────────
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=e8c8d2f456'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
-    abgleich();
+    const s = document.createElement('script'); s.src = 'app.js?v=bc14e55d66'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
   function verbinden(hinweis) {
