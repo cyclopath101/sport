@@ -16,6 +16,30 @@
   }
   function pruefe() { clearTimeout(ruhe); if (bereit && !offen) ruhe = setTimeout(fertig, 400); }
   function zaehle(p) { offen++; clearTimeout(ruhe); const z = () => { offen--; pruefe(); }; p.then(z, z); return p; }
+  // ───────── Laufente: zeigt beim Laden den letzten gespeicherten Stand und wechselt, sobald neue Werte da sind ─────────
+  const ente = document.querySelector('.ente'), lage = document.getElementById('lage'), EK = 'sport.ente', RK = 'sport.regen';
+  const json = k => { try { return JSON.parse(lies(k)); } catch (e) { return null; } };
+  const zwei = n => String(n).padStart(2, '0'), datum = d => d.getFullYear() + '-' + zwei(d.getMonth() + 1) + '-' + zwei(d.getDate());
+  function zeigeEnte() {
+    const s = json(EK) || {}, jetzt = new Date(), heute = datum(jetzt), gang = (s.tage || {})[heute];
+    const frisch = s.nacht && s.nacht >= datum(new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate() - 1)), form = frisch ? s.form : null;
+    const bis = new Date(+jetzt + 4 * 36e5), std = d => datum(d) + 'T' + zwei(d.getHours()), regen = (json(RK) || []).some(h => h.slice(0, 13) >= std(jetzt) && h.slice(0, 13) <= std(bis));
+    ente.dataset.gang = gang || 'gehen'; ente.dataset.form = form || 'normal'; ente.toggleAttribute('data-regen', regen);
+    lage.textContent = [{ schlendern: 'Heute frei', gehen: 'Heute Training', rennen: 'Heute Intervalle' }[gang], { fit: 'gut erholt', normal: 'Erholung okay', muede: 'etwas müde', platt: 'ziemlich platt' }[form], regen && 'Regen in Sicht'].filter(Boolean).join(' · ');
+  }
+  zeigeEnte();
+  window.__enteStand = o => { const t = JSON.stringify(o); if (t !== lies(EK)) { schreib(EK, t); if (laden) zeigeEnte(); } };
+  // Nach dem Absenden der Trainingsinfos: einmal quer durchs Bild
+  window.__enteLos = () => {
+    if (laden || document.querySelector('.botin')) return;
+    const b = document.createElement('div'); b.className = 'botin'; b.setAttribute('role', 'status'); b.innerHTML = '<span class="blase">Ist bei Chad</span>';
+    zeigeEnte(); ente.dataset.gang = 'rennen'; b.appendChild(ente); document.body.appendChild(b);
+    const weg = () => b.remove();
+    if (matchMedia('(prefers-reduced-motion:reduce)').matches) { b.classList.add('ruhig'); setTimeout(weg, 4000); return; }
+    // Tempo passend zu den Füßen: 512 Einheiten der Zeichnung (740 breit) je Laufzyklus
+    const breit = ente.getBoundingClientRect().width || 110, dauer = parseFloat(getComputedStyle(ente.querySelector('.t')).animationDuration) || .5, von = -breit * 1.8, bis = innerWidth + breit;
+    b.animate([{ transform: 'translateX(' + von + 'px)' }, { transform: 'translateX(' + bis + 'px)' }], { duration: (bis - von) / (512 * breit / 740 / dauer) * 1000, fill: 'both' }).onfinish = weg;
+  };
   setTimeout(fertig, 25000); // hängt eine Anfrage, öffnet die App mit dem letzten Stand
 
   const sende = body => zaehle(anfrage(body));
@@ -95,7 +119,8 @@
       + '&hourly=temperature_2m,weather_code,precipitation,wind_direction_10m,is_day'
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
     const p = zaehle(fetch('https://api.open-meteo.com/v1/forecast?' + q, { credentials: 'omit', referrerPolicy: 'no-referrer' })
-      .then(r => { if (!r.ok) throw 0; return r.json(); })).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
+      .then(r => { if (!r.ok) throw 0; return r.json(); })
+      .then(w => { if (key === '1') { schreib(RK, JSON.stringify(w.hourly.time.slice(0, 48).filter((t, i) => w.hourly.precipitation[i] >= .2))); if (laden) zeigeEnte(); } return w; })).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
     cache[key] = { at: Date.now(), p };
     return p;
   }
@@ -153,7 +178,7 @@
   function starte(profil) {
     window.PROFIL = profil;
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=73d0ad08c0'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=76109ad5ef'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }

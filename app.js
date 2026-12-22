@@ -439,7 +439,7 @@ function fbBind(root){
       var rec={act:fm.getAttribute("data-a")||(/^i?\d+$/.test(id)?id:""),key:id,date:fm.getAttribute("data-d")||"",name:fm.getAttribute("data-n")||"",rpe:+d.rpe,kh:n(d.kh),ml:n(d.ml),feel:d.feel||"",ort:d.ort||"",note:String(d.note||"").slice(0,1000),at:Date.now(),done:false};
       if(!db){FBMSG[id]="Speichern gerade nicht möglich (keine Verbindung).";drawPlan();return}
       FBMSG[id]="Wird gespeichert …";drawPlan();
-      db.collection("feedback").doc(id).set(rec).then(function(){S.fb[id]=rec;delete FBASK[id];FBOPEN=null;delete FBD[id];FBMSG[id]="";drawPlan()},function(){FBMSG[id]="Speichern fehlgeschlagen. Bitte erneut versuchen.";drawPlan()})})});
+      db.collection("feedback").doc(id).set(rec).then(function(){S.fb[id]=rec;delete FBASK[id];FBOPEN=null;delete FBD[id];FBMSG[id]="";drawPlan();if(window.__enteLos)window.__enteLos()},function(){FBMSG[id]="Speichern fehlgeschlagen. Bitte erneut versuchen.";drawPlan()})})});
 }
 function doneBlock(o,act,segs){var key=plKey(o.x);if(DSEL.k!==key)DSEL={k:key,set:{}};var sel=Object.keys(DSEL.set).map(Number).filter(function(i){return segs[i]}).sort(function(a,b){return a-b});
   var tot=segStat(act,[{from:0,to:act.w.length}]),kg=act.kg||null,h="";
@@ -476,7 +476,7 @@ function drawPlanCore(){
   var isT=sel===fd(t),di=Math.round((pd(sel)-m0)/DAY),its2=all.filter(function(x){return x.d===sel}),box=$("tBody");
   $("tHead").textContent=isT?"Heute":WDL[(di%7+7)%7]+", "+dm(pd(sel));$("tBack").hidden=isT;
   var info=$("tInfo");
-  if(!its2.length){info.innerHTML='<p class="trec">Kein Training geplant</p>';box.hidden=true;box.innerHTML="";return}
+  if(!its2.length){info.innerHTML='<p class="trec">Kein Training geplant</p>'+(S.plan?'<img class="sitzt" src="ente-sitzt.webp" width="386" height="398" alt="">':"");box.hidden=true;box.innerHTML="";return}
   var charts=[],data=its2.map(function(x){var st=wuRamp((Array.isArray(x.steps)?x.steps:[]).filter(function(q){return q&&q.s>0})).map(function(q){return q.x2||!q.t?q:Object.assign({},q,{x2:sec2(q.t)})}),act=sel<=fd(t)?actFor(x):null;return {x:x,st:st,tot:st.reduce(function(a,q){return a+q.s},0)||x.sec||0,act:act,segs:act?segsOf(st,act):null}});
   if(!PLM&&sel<=fd(t)&&its2.some(function(x){return !x.wp}))doneLoad(sel);
   info.innerHTML=data.map(function(o){return '<div class="pld"><div class="gname fbg">'+nz(o.x.name)+fbHead(o)+'</div>'+fbBody(o)
@@ -745,7 +745,22 @@ function drawIll(stale){if(!$("ilSc"))return;
 }
 /* ---------- Gesamtansicht ---------- */
 var raf=0;
-function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(draw)}
+/* ---------- Laufente: Haltung aus der Erholung, Gang aus dem Trainingstag ---------- */
+/* Anzahl der Werte außerhalb des Normalbereichs (Ruhepuls zu hoch, HRV zu niedrig, Schlaf zu kurz) und Infekt-Warnwert */
+function enteForm(rot,warn){return rot>=3||warn>=60?"platt":rot===2||warn>=30?"muede":rot===1?"normal":"fit"}
+/* Ruhetag schlendern; ab 3 min mit mindestens 90 % der Schwelle rennen; alles andere gehen */
+function enteGang(items,ftp){if(!items.length)return "schlendern";
+  var hart=0;items.forEach(function(x){(x.steps||[]).forEach(function(s){if(Math.max(s.w||0,s.hi||0)>=(x.ftp||ftp)*0.9)hart+=s.s})});return hart>=180?"rennen":"gehen"}
+function enteStand(){
+  if(!S.health||!window.__enteStand)return;var t=today(),t0=t;
+  for(;t0>=t-DAY;t0-=DAY){var r=S.health[fd(t0)];if(r&&(r[0]!=null||r[3]!=null))break}
+  var o={tage:{}};
+  if(t0>=t-DAY){var rb=baseline(0,true),hb=baseline(3,false),sb=baseline(1,false);
+    if(rb||hb){var il=ilDay(t0);o.nacht=fd(t0);o.form=enteForm((rb&&r[0]!=null&&r[0]>rb.hi?1:0)+(hb&&r[3]!=null&&r[3]<hb.lo?1:0)+(sb&&r[1]!=null&&r[1]<sb.lo?1:0),il?il.sc:0)}}
+  if(S.plan&&S.plan.from)for(var d=t;d<=pd(S.plan.to);d+=DAY)if(d>=pd(S.plan.from)){var k=fd(d);o.tage[k]=enteGang(S.plan.items.filter(function(x){return x.d===k}),S.ftp||270)}
+  window.__enteStand(o);
+}
+function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){draw();enteStand()})}
 function draw(){
   [4,8,12].forEach(function(n){$("w"+n).setAttribute("aria-pressed",String(S.weeks===n))});
   var R=PROFIL.rennen||{},dl=R.datum?Math.round((pd(R.datum)-today())/DAY):null,RN=esc(R.name||""),RD=R.datum?R.datum.slice(8,10)+"."+R.datum.slice(5,7)+"."+R.datum.slice(0,4):"";
