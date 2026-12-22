@@ -2,7 +2,7 @@
 // Daten (db), Drive-Dateien und Wetter (Open-Meteo statt AccuWeather). Persönliches kommt nur vom Script (PROFIL), nie aus diesem Code.
 (function () {
   'use strict';
-  const API = window.SPORT_API, K = 'sport.schluessel', PK = 'sport.profil', DBK = 'sport.db';
+  const API = window.SPORT_API, K = 'sport.schluessel', PK = 'sport.profil', DBK = 'sport.db', FC = 'fahrten';
   const lies = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const schreib = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) { /* voll oder gesperrt */ } };
 
@@ -14,7 +14,7 @@
     document.querySelector('.wrap').inert = false;
     l.classList.add('weg'); setTimeout(() => l.remove(), 350);
   }
-  function pruefe() { clearTimeout(ruhe); if (bereit && !offen) ruhe = setTimeout(fertig, 400); }
+  function pruefe() { clearTimeout(ruhe); if (bereit && !offen) ruhe = setTimeout(fertig, 200); }
   function zaehle(p) { offen++; clearTimeout(ruhe); const z = () => { offen--; pruefe(); }; p.then(z, z); return p; }
   // ───────── Laufente: zeigt beim Laden den letzten gespeicherten Stand und wechselt, sobald neue Werte da sind ─────────
   const ente = document.querySelector('.ente'), EK = 'sport.ente', RK = 'sport.regen';
@@ -57,8 +57,8 @@
   setTimeout(fertig, 25000); // hängt eine Anfrage, öffnet die App mit dem letzten Stand
 
   const sende = body => zaehle(anfrage(body));
-  async function anfrage(body) {
-    const ab = new AbortController(), t = setTimeout(() => ab.abort(), 45000);
+  async function anfrage(body, ab = new AbortController()) {
+    const t = setTimeout(() => ab.abort(), 45000);
     let text;
     try {
       // text/plain, damit der Browser keine Vorabfrage schickt (die beantwortet Apps Script nicht)
@@ -70,7 +70,7 @@
     let j;
     try { j = JSON.parse(text); } catch (e) { throw { code: 'server_unavailable', message: 'Google antwortet gerade nicht richtig.' }; }
     if (!j.ok) {
-      if (j.code === 'zugang') { schreib(K, null); location.reload(); }
+      if (j.code === 'zugang') { schreib(K, null); if (window.caches) await caches.delete(FC).catch(() => {}); location.reload(); }
       throw { code: 'tool_error', message: j.error || 'Unbekannter Fehler.' };
     }
     return j.data;
@@ -99,15 +99,52 @@
       get: () => Promise.resolve(snap(p)),
       set: v => {
         store[p] = kopie(v); merke(); melde(p);
-        return p.startsWith('feedback/') ? api('feedbackSpeichern', p.slice(9), v) : Promise.resolve();
+        return p.startsWith('feedback/') ? api('feedbackSpeichern', p.slice(9), v).then(() => { if (!v.reply) fbWecken(); }) : Promise.resolve();
       },
       onSnapshot: (f, err) => hoere(p, f, () => snap(p)),
     };
   }
   const db = { doc, collection: c => ({ doc: id => doc(c + '/' + id), onSnapshot: f => hoere(c + '/*', f, () => liste(c)) }) };
   function abgleich() {
-    api('feedback').then(fb => { Object.keys(fb || {}).forEach(id => { store['feedback/' + id] = fb[id]; }); merke(); melde('feedback/x'); }).catch(() => {});
+    api('feedback').then(fb => { nimmFb(fb); fbWarte(); }).catch(() => {});
     api('woche').then(w => { store['week/current'] = w; merke(); melde('week/current'); }).catch(() => {});
+  }
+
+  // ───────── Rückmeldung zum Training: nach dem Speichern Chad wecken und die Antwort abholen, sobald sie da ist ─────────
+  let fbLauf = false, fbOhne = false; // fbOhne: Chad wurde nicht geweckt (Fahrt fehlt noch), dann lohnt das Warten nicht
+  function nimmFb(fb) {
+    const neu = Object.keys(fb || {}).filter(id => JSON.stringify(fb[id]) !== JSON.stringify(store['feedback/' + id]));
+    if (!neu.length) return;
+    neu.forEach(id => { store['feedback/' + id] = fb[id]; }); merke(); melde('feedback/x');
+  }
+  function fbWecken() {
+    fbOhne = false;
+    anfrage({ fn: 'feedbackWecken', args: [], schluessel: lies(K) }).then(ja => { fbOhne = !ja; fbWarte(); }, () => {});
+  }
+  function fbWarte() {
+    const offen = Object.keys(store).some(p => p.startsWith('feedback/') && store[p] && !store[p].reply && Date.now() - store[p].at < 6e5);
+    if (fbLauf || fbOhne || document.hidden || !offen) return;
+    fbLauf = true;
+    anfrage({ fn: 'feedbackWarten', args: [], schluessel: lies(K) }).then(fb => { nimmFb(fb); return 300; }, () => 5000).then(ms => { fbLauf = false; setTimeout(fbWarte, ms); });
+  }
+
+  // ───────── Fahrten: die Sekundenwerte bleiben im Gerät und werden nur neu geladen, wenn sich die Prüfsumme geändert hat ─────────
+  let staende = {};
+  const fahrtUrl = id => new URL('fahrt?' + id + '-' + encodeURIComponent(staende[id]), location.href).href;
+  const fahrtFach = () => window.caches ? caches.open(FC).catch(() => null) : Promise.resolve(null);
+  async function daten() {
+    const d = await api('daten');
+    staende = (d && d.staende) || {};
+    const c = await fahrtFach(), da = Object.keys(staende).map(fahrtUrl);
+    if (c) c.keys().then(ks => ks.forEach(k => { if (!da.includes(k.url)) c.delete(k); })).catch(() => {});
+    return d;
+  }
+  async function fahrt(id) {
+    const c = staende[id] ? await fahrtFach() : null, u = c && fahrtUrl(id), da = c && await c.match(u).catch(() => null);
+    if (da) return da.json();
+    const d = await api('fahrt', id);
+    if (c && d) c.put(u, new Response(JSON.stringify(d))).catch(() => {});
+    return d;
   }
 
   // ───────── Wetter: Open-Meteo im Format, das die Seite von AccuWeather kennt ─────────
@@ -181,7 +218,7 @@
       if (server === 'Google Drive' && tool === 'search_files') return Promise.resolve({ payload: { files: [{ id: 'sport-daten', title: 'sport-daten.json' }] } });
       if (server === 'Google Drive' && tool === 'download_file_content') {
         const id = String((args || {}).fileId || '');
-        return (id === 'sport-daten' ? api('daten') : api('fahrt', id)).then(d => { if (!d) throw { code: 'tool_error' }; return { payload: { content: b64(d) } }; });
+        return zaehle(id === 'sport-daten' ? daten() : fahrt(id)).then(d => { if (!d) throw { code: 'tool_error' }; return { payload: { content: b64(d) } }; });
       }
       return Promise.reject({ code: 'not_in_manifest' }); // Laptop-Server, Kalender und Mail gibt es in der Sport-App nicht
     },
@@ -192,7 +229,7 @@
   function chatStart() {
     const $ = id => document.getElementById(id), box = $('chat'), liste = $('chatListe'), feld = $('chatFeld'), tab1 = $('tab1'), tab2 = $('tab2'), CK = 'sport.chat';
     const alt = json(CK) || {}, sprung = $('chatRunter');
-    let nachr = alt.nachr || [], merk = alt.merk || [], offen = alt.offen || [], gelesen = alt.gelesen || 0, auf = false, uhr = 0, laeuft = false, bild = '', fehler = {}, zug = 0; // zug zählt eigene Änderungen: eine ältere Abfrage darf sie nicht überschreiben
+    let nachr = alt.nachr || [], merk = alt.merk || [], offen = alt.offen || [], gelesen = alt.gelesen || 0, auf = false, uhr = 0, laeuft = false, bild = '', fehler = {}, zug = 0, ab = null, gleich = false, bereitAt = 0; // zug zählt eigene Änderungen: eine ältere Abfrage darf sie nicht überschreiben
     offen.forEach(n => { n.fehlt = true; }); // beim Schließen der App nicht mehr bestätigt: erneut senden ist gefahrlos, das Script erkennt die id
     const merkeChat = () => schreib(CK, JSON.stringify({ nachr: nachr.slice(-100), merk, offen, gelesen }));
     const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
@@ -244,11 +281,15 @@
     function plane(ms) { clearTimeout(uhr); if (document.hidden) return; const w = wartet(); if (w || auf) uhr = setTimeout(hole, w ? ms || 300 : 60000, w); }
     function hole(warte) {
       if (laeuft) return Promise.resolve(); laeuft = true;
-      const z = zug; let ms = 0, sichern = false;
-      return (warte === true ? anfrage({ fn: 'chatWarten', args: [], schluessel: lies(K) }) : api('chat')) // das lange Warten zählt nicht für den Ladebildschirm
+      const z = zug, b = { fn: warte === true ? 'chatWarten' : 'chat', args: [], schluessel: lies(K) }; let ms = 0, sichern = false; ab = new AbortController();
+      return (warte === true ? anfrage(b, ab) : zaehle(anfrage(b, ab))) // das lange Warten zählt nicht für den Ladebildschirm
         .then(d => { if (z === zug) { nimm(d); sichern = !!d.vorlaeufig; } }, () => { ms = 5000; })
-        .then(() => { laeuft = false; if (sichern) return hole(); zeichne(); plane(ms); });
+        .then(() => { laeuft = false; if (sichern || gleich) { gleich = false; return hole(); } zeichne(); plane(ms); });
     }
+    // Plan und Wissen bereitlegen lassen, solange noch getippt wird
+    function vorbereiten() { if (!auf || document.hidden || Date.now() - bereitAt < 60000) return; bereitAt = Date.now(); anfrage({ fn: 'chatVorbereiten', args: [], schluessel: lies(K) }).catch(() => {}); }
+    // Nicht Gesendetes geht von selbst raus, sobald wieder Netz da ist; Älteres nur auf Tippen, es könnte überholt sein
+    function nachsenden() { offen.filter(n => n.fehlt && Date.now() - n.at < 432e5).reduce((p, n) => p.then(() => sendeNachricht(n)), Promise.resolve()); }
     function sendeNachricht(n) {
       n.fehlt = false; zug++; zeichne(); runter();
       return api('chatSenden', n.id, n.text).then(d => { zug++; nimm(d); }, e => { n.fehlt = true; merkeChat(); zeichne(); runter(); }).then(() => plane());
@@ -263,7 +304,7 @@
       auf = an; box.hidden = !an; document.documentElement.classList.toggle('imchat', an);
       document.querySelectorAll('.kopf,#pg1').forEach(x => { x.inert = an; });
       tab1.setAttribute('aria-pressed', !an); tab2.setAttribute('aria-pressed', an);
-      if (an) { hoehe(); zeichne(); runter(); hole(); } else { feld.blur(); plane(); }
+      if (an) { hoehe(); zeichne(); runter(); hole(); vorbereiten(); } else { feld.blur(); plane(); }
     }
     tab1.addEventListener('click', () => { if (auf) zeige(false); });
     tab2.addEventListener('click', () => { if (auf) runter(); else zeige(true); });
@@ -285,20 +326,23 @@
     const vv = window.visualViewport, mass = () => { const u = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 90; box.style.setProperty('--vh', vv.height + 'px'); box.style.setProperty('--vt', vv.offsetTop + 'px'); if (u) runter(); };
     if (vv) { vv.addEventListener('resize', mass); vv.addEventListener('scroll', mass); mass(); }
     const tippt = an => { if (matchMedia('(pointer:coarse)').matches) { document.documentElement.classList.toggle('tippt', an); runter(); } };
-    feld.addEventListener('focus', () => tippt(true)); feld.addEventListener('blur', () => tippt(false));
-    document.addEventListener('visibilitychange', () => { if (document.hidden) clearTimeout(uhr); else hole(); });
+    feld.addEventListener('focus', () => { tippt(true); vorbereiten(); }); feld.addEventListener('blur', () => tippt(false));
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { clearTimeout(uhr); return; } bereitAt = 0; vorbereiten(); nachsenden();
+      if (laeuft) { gleich = true; ab.abort(); } else hole(); }); // eine Anfrage von vor der Pause hängt oft: abbrechen und sofort neu fragen
+    window.addEventListener('online', nachsenden);
     $('rf').addEventListener('click', hole);
     const zettel = $('merk');
     $('merkKnopf').addEventListener('click', () => { feld.blur(); zeichneMerk(); zettel.showModal(); });
     zettel.addEventListener('click', e => { if (e.target === zettel || e.target.closest('button')) zettel.close(); });
-    zeichne(); hole();
+    zeichne(); hole(); nachsenden();
   }
 
   // ───────── Start: verbunden → Profil → Seite ─────────
   function starte(profil) {
     window.PROFIL = profil;
+    const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap'; document.head.appendChild(l); // erst hier: bei schlechtem Netz soll die Schrift den Start nicht aufhalten
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=51246c3d61'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=d74403c309'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
