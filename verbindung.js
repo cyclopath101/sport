@@ -169,11 +169,11 @@
     if (c && Date.now() - c.at < 60000) return c.p;
     const q = 'latitude=' + o.lat + '&longitude=' + o.lon + '&timezone=auto&forecast_days=10&wind_speed_unit=kmh'
       + '&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day'
-      + '&hourly=temperature_2m,weather_code,precipitation,wind_direction_10m,is_day'
+      + '&hourly=temperature_2m,weather_code,precipitation,wind_direction_10m,wind_speed_10m,is_day'
       + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max';
     const p = zaehle(fetch('https://api.open-meteo.com/v1/forecast?' + q, { credentials: 'omit', referrerPolicy: 'no-referrer' })
       .then(r => { if (!r.ok) throw 0; return r.json(); })
-      .then(w => { if (key === '1') { schreib(RK, JSON.stringify(w.hourly.time.slice(0, 48).filter((t, i) => w.hourly.precipitation[i] >= .2))); if (laden) zeigeEnte(); } return w; })).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
+      .then(w => { if (key === '1') { window.__wetter = w; if (window.__fenster) window.__fenster(); schreib(RK, JSON.stringify(w.hourly.time.slice(0, 48).filter((t, i) => w.hourly.precipitation[i] >= .2))); if (laden) zeigeEnte(); } return w; })).catch(() => { delete cache[key]; throw { code: 'server_unavailable' }; });
     cache[key] = { at: Date.now(), p };
     return p;
   }
@@ -420,7 +420,7 @@
     window.PROFIL = profil;
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap'; document.head.appendChild(l); // erst hier: bei schlechtem Netz soll die Schrift den Start nicht aufhalten
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=683bf1f126'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=752f44dec0'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
