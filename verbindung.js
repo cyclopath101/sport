@@ -421,7 +421,7 @@
     window.PROFIL = profil;
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap'; document.head.appendChild(l); // erst hier: bei schlechtem Netz soll die Schrift den Start nicht aufhalten
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=96a936ce8b'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=df755aa5ba'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
