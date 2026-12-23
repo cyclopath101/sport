@@ -1,6 +1,6 @@
 // Hält nur die Oberfläche vor: die App startet sofort aus dem Gerät, eine neue Version wird im Hintergrund geladen und gilt ab dem nächsten Öffnen. Trainingsdaten laufen hier nie durch.
-const VERSION = '752f44dec0', CACHE = 'sport-' + VERSION;
-const DATEIEN = ['index.html', 'config.js', 'verbindung.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'ente-sitzt.svg', 'ente-schlaeft.svg', 'ente-cappuccino.svg', 'ente-badet.svg', 'ente-sonnt.svg', 'ente-spielt-bass.svg', 'ente-isst-pizza.svg', 'ente-fest.svg', 'ente-rpe.svg'];
+const VERSION = '96a936ce8b', CACHE = 'sport-' + VERSION;
+const DATEIEN = ['index.html', 'config.js', 'verbindung.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'ente-sitzt.svg', 'ente-schlaeft.svg', 'ente-cappuccino.svg', 'ente-badet.svg', 'ente-sonnt.svg', 'ente-spielt-bass.svg', 'ente-isst-pizza.svg', 'ente-fest.svg', 'ente-rpe.svg', 'ente-lukas.svg', 'ente-klassenarbeit.svg', 'ente-spacer.svg'];
 // Mit Versionsnummer geladen, damit kein Zwischenspeicher alte Dateien unterschiebt; passt die Seite nicht zur Version, scheitert das Update und wird später wiederholt
 const hole = async (c, n) => {
   const r = await fetch(n + '?v=' + VERSION, { cache: 'reload' });

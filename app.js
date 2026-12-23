@@ -524,7 +524,7 @@ function drawPlan(){
   $("tHead").textContent=isT?"Heute":WDL[Math.round((pd(sel)-m0)/DAY)]+", "+dm(pd(sel));$("tBack").hidden=isT;
   if(!D.length){var s2=sel<=tk?tagSekunden(sel):0;info.innerHTML='<p class="trec">'+(s2?nb(hm(s2))+" gefahren, ohne Plan":isT?"Ruhetag":"Kein Training geplant")+'</p>'+(S.plan&&!s2?ruheBild(pd(sel)):"")}
   else{if(sel<=tk&&D.some(function(o){return !o.x.wp}))doneLoad(sel);
-    info.innerHTML=D.map(function(o,n){return trainingHtml(o,n,isT&&LAGE.lage==="vor")}).join("");fbBind(info);
+    info.innerHTML=tagBild(sel)+D.map(function(o,n){return trainingHtml(o,n,isT&&LAGE.lage==="vor")}).join("");fbBind(info);
     D.forEach(function(o,n){var c=$("plC"+n);if(c)planChart(c,o.st,o.x.ref,o.act,o.segs,o.act&&DSEL.k===plKey(o.x)?DSEL.set:null)})}
   angabenZeigen(H,sek>0);
 
@@ -719,13 +719,14 @@ function drvSave(x){return Promise.resolve(dbP).then(function(d){if(!d)throw {co
     if(!alt(3)&&x.spitzen&&x.spitzen.rows.some(function(r){return r.w})){S.peaks={rows:x.spitzen.rows,from:x.spitzen.von,updated:x.tag};put(3,S.peaks)}
     if(x.ftp>=150&&x.ftp<=450){S.ftp=Math.round(x.ftp);put(4,Object.assign({},o[4],{ftp:S.ftp}))}
     render();return Promise.all(W)})})}
+var BILDER={};
 function icuLoad(){
   if(!icuMcp||icuBusy)return Promise.resolve(icuMcp?null:false);icuBusy=true;var iok=false,t=today(),m0=monday(t);
   drvP=drvLoad();
-  return drvP.then(function(x){return x&&x.plan.von===fd(m0)?{payload:x.plan.text}:icuMcp.callTool(ICU,"get_events",{start_date:fd(m0),end_date:fd(m0+6*DAY)})}).then(function(r){
+  return drvP.then(function(x){BILDER=x&&x.plan.bilder||{};return x&&x.plan.von===fd(m0)?{payload:x.plan.text}:icuMcp.callTool(ICU,"get_events",{start_date:fd(m0),end_date:fd(m0+6*DAY)})}).then(function(r){
     var p=r&&r.payload;if(p&&typeof p==="object"&&typeof p.result==="string")p=p.result;
     if(typeof p!=="string"||!/^(Events:|No events found)/.test(p))return;
-    var plan={updated:fd(t),at:Date.now(),from:fd(m0),to:fd(m0+6*DAY),items:/^Events:/.test(p)?icuParse(p,S.ftp):[]};
+    var plan={updated:fd(t),at:Date.now(),from:fd(m0),to:fd(m0+6*DAY),bilder:BILDER,items:/^Events:/.test(p)?icuParse(p,S.ftp):[]};
     iok=true;S.plan=plan;render();if(db)db.doc("training/plan").set(plan).catch(function(){});if(plan.items.some(function(x){return x.d===fd(t)}))doneLoad(fd(t))})
   .catch(function(){}).then(function(){icuBusy=false;return iok});
 }
@@ -845,6 +846,9 @@ var RUHE=[["ente-sitzt.svg",919,1087],["ente-schlaeft.svg",1300,690],["ente-capp
 function ruheBild(t){var d=Math.round(t/864e5),b=RUHE[(d+Math.floor(d/7))%RUHE.length],f=window.__fest(t),a=b[0]+(f.muetze?"#m":"");
   if(f.motiv&&![1,2,3,4,5].some(function(i){return window.__fest(t-i*864e5).motiv===f.motiv})){b=["ente-fest.svg",1240,1210];a=b[0]+"#"+f.motiv+(f.muetze?"-m":"")}
   return '<img class="sitzt'+(b[0]==="ente-sitzt.svg"?" atmet":"")+'" src="'+a+'" width="'+b[1]+'" height="'+b[2]+'" style="--q:'+(b[1]/b[2]).toFixed(3)+'" alt="">'}
+/* Besondere Tage im Plan; welches Bild an welchem Tag dran ist, legt das Google-Script fest */
+var TAGBILD={lukas:["ente-lukas.svg",1460,1450],klassenarbeit:["ente-klassenarbeit.svg",1330,1450],spacer:["ente-spacer.svg",1370,1450]};
+function tagBild(k){var b=TAGBILD[((S.plan&&S.plan.bilder)||{})[k]];return b?'<img class="tagb" src="'+b[0]+(window.__fest(pd(k)).muetze?"#m":"")+'" width="'+b[1]+'" height="'+b[2]+'" alt="">':""}
 /* RPE-Formular: zu jeder Stufe eine Ente */
 function rpeBild(n){return +n>=1&&+n<=10?"ente-rpe.svg#r"+(+n)+(window.__fest(today()).muetze?"-m":""):""}
 function render(){cancelAnimationFrame(raf);raf=requestAnimationFrame(function(){draw();enteStand();greet()})}

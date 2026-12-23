@@ -323,7 +323,7 @@
         const unten = liste.scrollHeight - liste.scrollTop - liste.clientHeight < 90; bild = h; liste.innerHTML = h; if (unten) runter();
       }
       const neu = nachr.filter(n => n.von === 'chad' && n.at > gelesen).length;
-      if (auf && neu) { gelesen = Math.max(...nachr.map(n => n.von === 'chad' ? n.at : 0)); merkeChat(); }
+      if (auf && neu && !document.hidden) { gelesen = Math.max(...nachr.map(n => n.von === 'chad' ? n.at : 0)); merkeChat(); }
       $('chatNeu').textContent = auf || !neu ? '' : neu; $('chatNeu').hidden = auf || !neu;
       tab2.setAttribute('aria-label', 'Coach Chad' + (auf || !neu ? '' : ', ' + neu + (neu === 1 ? ' neue Nachricht' : ' neue Nachrichten')));
     }
@@ -331,7 +331,8 @@
     function zeichneMerk() {
       $('merkListe').innerHTML = merk.length ? '<ul>' + merk.map(m => '<li>' + esc(m.text) + '<em>seit ' + m.seit.split('-').reverse().join('.') + '</em></li>').join('') + '</ul>' : '<p>Noch leer. Chad notiert sich hier, was länger gilt.</p>';
     }
-    function nimm(d) { nachr = d.nachrichten || []; merk = d.merk || []; zeichneMerk(); offen = offen.filter(o => !nachr.some(n => n.id === o.id)); merkeChat(); zeichne(); }
+    function nimm(d) { nachr = d.nachrichten || []; merk = d.merk || []; zeichneMerk(); offen = offen.filter(o => !nachr.some(n => n.id === o.id)); gelesen = Math.max(gelesen, d.gelesen || 0); merkeChat(); zeichne();
+      if (gelesen > (d.gelesen || 0)) anfrage({ fn: 'chatGelesen', args: [gelesen], schluessel: lies(K) }).catch(() => {}); } // gilt für alle Geräte; klappt es nicht, holt es der nächste Abruf nach
     // Abholen: solange Chad schreibt, hält das Script die Anfrage offen, bis die Antwort da ist; sonst jede Minute im offenen Chat; im Hintergrund gar nicht
     function plane(ms) { clearTimeout(uhr); if (document.hidden) return; const w = wartet(); if (w || auf) uhr = setTimeout(hole, w ? ms || 300 : 60000, w); }
     function hole(warte) {
@@ -420,7 +421,7 @@
     window.PROFIL = profil;
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap'; document.head.appendChild(l); // erst hier: bei schlechtem Netz soll die Schrift den Start nicht aufhalten
     const o = profil.ort || {}; ORTE['1'] = { name: o.name || '', lat: o.lat, lon: o.lon };
-    const s = document.createElement('script'); s.src = 'app.js?v=752f44dec0'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
+    const s = document.createElement('script'); s.src = 'app.js?v=96a936ce8b'; s.onload = s.onerror = () => { bereit = true; pruefe(); }; document.body.appendChild(s);
     abgleich(); chatStart();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) abgleich(); }); // neue Antworten von Chad beim Zurückkehren in die App
   }
